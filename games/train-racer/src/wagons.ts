@@ -17,6 +17,7 @@ export class Wagons {
     shape: new Box(new Vec3(1.35, 1.9, 2.75)),
   });
   coaches: Body[] = [];
+  elapsed = 0;
   impact = 0;
   constructor(
     r: Race,
@@ -24,39 +25,27 @@ export class Wagons {
   ) {
     const floor = new Body({ shape: new Plane() });
     floor.quaternion.setFromAxisAngle(new Vec3(1, 0, 0), -Math.PI / 2);
-    this.world.defaultContactMaterial.friction = 0.36;
-    this.world.defaultContactMaterial.restitution = 0.26;
+    this.world.defaultContactMaterial.friction = 0.06;
+    this.world.defaultContactMaterial.restitution = 0.1;
     this.world.addBody(floor);
     this.world.addBody(this.loco);
     const start = rail(r.s);
     this.loco.position.set(start.x, centre, start.z);
     this.loco.quaternion.setFromAxisAngle(up, -start.a);
-    const outside = Math.sign(Math.sin(rail(r.s + 3).a - rail(r.s - 3).a)) || 1;
+    const speed = r.v;
     let previous = this.loco;
     for (const i of [1, 2]) {
       const p = rail(r.s - i * 7.4);
       const body = new Body({
         mass: 12,
         shape: new Box(new Vec3(1.52, centre, 2.78)),
-        angularDamping: 0.32,
+        angularDamping: crash ? 0.32 : 0.995,
         linearDamping: 0.06,
       });
       body.position.set(p.x, centre, p.z);
       body.quaternion.setFromAxisAngle(up, -p.a);
-      // A wheel catching the rail kicks the two coaches in opposing directions.
-      const kick = crash
-        ? outside * (i === 1 ? 1 : -1) * config.speed * 0.31
-        : 0;
-      body.velocity.set(
-        Math.sin(p.a) * (crash ? r.v / config.crashRetention : r.v) +
-          Math.cos(p.a) * kick,
-        crash ? 6 + i : r.vy,
-        -Math.cos(p.a) * (crash ? r.v / config.crashRetention : r.v) +
-          Math.sin(p.a) * kick,
-      );
-      body.angularVelocity.copy(
-        body.quaternion.vmult(new Vec3(kick * 0.12, kick * 0.95, kick * 1.25)),
-      );
+      // Preserve rolling momentum. Only the couplings transmit the engine's lift.
+      body.velocity.set(Math.sin(p.a) * speed, 0, -Math.cos(p.a) * speed);
       body.addEventListener(
         "collide",
         (event: { contact: { getImpactVelocityAlongNormal(): number } }) => {
@@ -67,14 +56,13 @@ export class Wagons {
         },
       );
       this.world.addBody(body);
-      this.world.addConstraint(
-        new PointToPointConstraint(
-          previous,
-          new Vec3(0, 0, 3.7),
-          body,
-          new Vec3(0, 0, -3.7),
-        ),
+      const joint = new PointToPointConstraint(
+        previous,
+        new Vec3(0, 0, 3.7),
+        body,
+        new Vec3(0, 0, -3.7),
       );
+      this.world.addConstraint(joint);
       previous = body;
       this.coaches.push(body);
     }
@@ -90,6 +78,12 @@ export class Wagons {
     );
     b.velocity.scale(1 / config.dt, b.velocity);
     b.quaternion.setFromAxisAngle(up, -p.a);
+    // Rail grip fades from front to rear as the engine pulls the train clear.
+    this.elapsed += config.dt;
+    this.coaches.forEach((coach, i) => {
+      const hold = Math.max(0, 1 - this.elapsed / (0.12 + i * 0.22));
+      coach.force.y -= coach.mass * hold * 65;
+    });
     this.world.step(config.dt);
   }
 }

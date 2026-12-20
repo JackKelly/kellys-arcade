@@ -1,7 +1,7 @@
 import { Vec3 } from "cannon-es";
 import { it, expect } from "vitest";
 import { Race } from "./race";
-import { Wagons } from "./wagons";
+import { Wagons, centre } from "./wagons";
 it("folds and rolls during the first full power derailment", () => {
   const r = new Race();
   while (!r.free && r.ticks < 2000) r.step(1);
@@ -39,3 +39,27 @@ it("keeps the coaches upright during a straight hop", () => {
   }
   expect(r.free).toBe(false);
 });
+it.each([true, false])(
+  "transmits lift from front to rear without launching the coaches (crash=%s)",
+  (crash) => {
+    const r = new Race();
+    if (crash) {
+      while (!r.free && r.ticks < 2000) r.step(1);
+    } else {
+      r.v = 28;
+      r.step(1, 0, true);
+    }
+    const w = new Wagons(r, crash);
+    for (const coach of w.coaches) {
+      expect(coach.velocity.y).toBe(0);
+      expect(coach.angularVelocity.length()).toBe(0);
+    }
+    for (let i = 0; i < 7; i++) {
+      if (i) r.step(1);
+      w.step(r);
+    }
+    const [front, rear] = w.coaches.map((c) => c.position.y - centre);
+    expect(r.p.y).toBeGreaterThan(front);
+    expect(front).toBeGreaterThan(rear);
+  },
+);
