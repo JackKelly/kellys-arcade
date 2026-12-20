@@ -10,6 +10,9 @@ import "@fontsource/barlow-condensed/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import { Race, rail, warning, config, type Pose } from "./race";
 import { scene, camera, renderer, place, cars, title, ghost } from "./world";
+import { Wagons, centre } from "./wagons";
+let wagons: Wagons | undefined,
+  nextHit = 0;
 const el = (id: string) => document.getElementById(id)!;
 const menu = el("menu"),
   hud = el("hud"),
@@ -49,6 +52,7 @@ function start() {
   clearEffects();
   jump = false;
   race = new Race();
+  wagons = undefined;
   active = true;
   running = false;
   menu.hidden = true;
@@ -75,7 +79,10 @@ onkeydown = (e) => {
     (!active && ["Enter", "KeyW", "ArrowUp", "Space"].includes(e.code))
   )
     start();
-  if (active && e.code === "Backspace") race.respawn();
+  if (active && e.code === "Backspace") {
+    race.respawn();
+    wagons = undefined;
+  }
   if (active && e.code === "Space" && running) jump = true;
 };
 onkeyup = (e) => keys.delete(e.code);
@@ -94,7 +101,21 @@ function tick() {
   const old = race.cp;
   const wasFree = race.free;
   race.step(gas, down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft"), jump);
-  if (wasFree && !race.free) impact();
+  if (race.free) {
+    if (!wasFree) {
+      wagons = new Wagons(race, race.derailDelay > 0);
+      if (wagons.crash) impact();
+      nextHit = race.ticks + 10;
+    }
+    wagons?.step(race);
+    if (wagons && wagons.impact > 6 && race.ticks >= nextHit) {
+      impact();
+      nextHit = race.ticks + 12;
+    }
+  } else if (wasFree) {
+    impact();
+    wagons = undefined;
+  }
   jump = false;
   if (old !== race.cp) {
     const diff = race.ticks - (best?.splits[old] ?? 0);
@@ -129,14 +150,15 @@ function draw() {
   place(cars[0], p);
   for (let i = 1; i < 3; i++) {
     const car = cars[i],
-      lead = cars[i - 1].position;
-    if (!free) place(car, rail(s - 6.3 * i));
+      body = wagons?.coaches[i - 1];
+    car.children[car.children.length - 1].visible = !body;
+    if (!body) place(car, rail(s - 7.4 * i));
     else {
-      const delta = car.position.clone().sub(lead);
-      delta.y = 0;
-      car.position.copy(lead).add(delta.normalize().multiplyScalar(6.3));
-      car.position.y = p.y * (1 - i * 0.26);
-      car.rotation.y = Math.atan2(delta.x, delta.z);
+      const q = body.quaternion,
+        b = body.position;
+      car.quaternion.set(q.x, q.y, q.z, q.w);
+      car.position.set(b.x, b.y, b.z);
+      car.translateY(-centre);
     }
   }
   const replay = best?.history[Math.floor(ticks / 3) - 1];
@@ -144,8 +166,18 @@ function draw() {
   if (replay) place(ghost, replay);
   const dx = Math.sin(p.a),
     dz = -Math.cos(p.a);
-  camera.position.set(p.x - 23 * dx, 12 + p.y * 0.6, p.z - 23 * dz);
-  camera.lookAt(p.x + 11 * dx, 1 + p.y * 0.4, p.z + 11 * dz);
+  const wide = wagons?.crash ? 1 : 0;
+  const back = 26 + wide * 5;
+  camera.position.set(
+    p.x - back * dx,
+    13 + wide * 6 + p.y * 0.6,
+    p.z - back * dz,
+  );
+  camera.lookAt(
+    p.x + (10 - wide * 14) * dx,
+    1 + p.y * 0.4,
+    p.z + (10 - wide * 14) * dz,
+  );
   el("clock").textContent =
     time(ticks) + "  /  " + (best ? time(best.ticks) : "—");
   el("speed").textContent = Math.round(Math.abs(v) * 3.6) + " KM/H";

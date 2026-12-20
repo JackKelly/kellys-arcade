@@ -174,10 +174,14 @@ export function effects(
   }
   if (onRail && stress && speed > 5) {
     if (scrape <= 0) {
-      scrape = 0.09;
-      const f = 865 + Math.random() * 80 + stress * 120;
-      sound?.pulse(f, f * 1.13, 0.028 * stress, 0.26, false, 0, 0.06);
-      sound?.pulse(3700, 1700, 0.085 * stress, 0.19, true);
+      // Two close sliding tones beat against a rough, inharmonic upper partial.
+      scrape = 0.075;
+      const f = 760 + speed * 6 + stress * 115 + Math.random() * 95;
+      const gain = stress === 2 ? 0.079 : 0.052;
+      sound?.pulse(f, f * 1.19, gain, 0.28, false, 0, 0.035);
+      sound?.pulse(f + 27, f * 1.14, gain * 0.8, 0.24, false, 0.012, 0.04);
+      sound?.pulse(f * 2.37, f * 2.09, gain * 0.52, 0.2, false, 0, 0.024);
+      sound?.pulse(4800, 1300, gain * 3, 0.2, true);
     }
     for (let i = 0; i < Math.ceil(dt * stress * 60); i++) {
       const spark = sparks.find((p) => p.life <= 0);

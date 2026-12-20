@@ -218,6 +218,8 @@ function vehicle(engine: boolean) {
     );
   for (const k of [-1, 1]) part(ink, k * 0.66, 2.98, z, 0.92, 0.93, d + 0.05);
   part(ink, 0, 3.78, z, 3.1, 0.36, d + 0.38);
+  part(ink, 0, 2, 3.22, 0.27, 0.27, 1.26);
+  if (!engine) part(ink, 0, 2, -3.22, 0.27, 0.27, 1.26);
   part(0x101b27, 0, 0.055, 0, 3.7, 0.05, 6.7, round);
   scene.add(t);
   return t;
@@ -236,10 +238,10 @@ ghost.traverse((o) => {
 scene.add(ghost);
 export function place(o: T.Object3D, p: Pose) {
   o.position.set(p.x, p.y, p.z);
-  o.rotation.y = -p.a;
+  o.rotation.set(0, -p.a, 0);
 }
 export function title() {
-  cars.forEach((o, i) => place(o, rail(22 - i * 6.3)));
+  cars.forEach((o, i) => place(o, rail(22 - i * 7.4)));
   camera.position.set(10, 4.5, -30);
   camera.lookAt(0, 2, -16);
 }

@@ -7,6 +7,7 @@ export const config = {
   grip: 35,
   jump: 10,
   gravity: 21,
+  crashRetention: 0.64,
   capture: 6,
   dt: 1 / 60,
 };
@@ -83,6 +84,7 @@ export class Race {
     );
     if (!this.free && ((hop && !this.cool) || this.v > limit(this.s))) {
       this.free = true;
+      if (!hop) this.v *= config.crashRetention;
       this.derailDelay = hop ? 0 : 0.85;
       this.vy = hop ? c.jump : 4;
       this.cool = 1.3;
