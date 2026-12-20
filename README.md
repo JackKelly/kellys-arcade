@@ -1,0 +1,23 @@
+# Kelly’s Arcade
+
+One family arcade, one folder per game. Start with **Alpine Express**, a keyboard time trial through the mountains.
+
+Hold W to start. Brake with S before the sharp bend. Space jumps. Steer with A and D off the rails and line up with the track to snap back on. Pass all four gates in order and cross the chequered line. Backspace returns you to the last gate with the clock running. R resets the lap. Esc returns to the menu.
+
+## Build together
+
+With Node 24 installed, run `npm ci` and `npm run dev` in the repo. Open the local URL printed by Vite.
+
+Take turns as designer and test driver. Make one prediction, change one thing, race again, then swap jobs.
+
+1. In [race.ts](games/train-racer/src/race.ts), change paint to 0x8338ec. Which parts of the train turn purple?
+2. Change jump from 10 to 13. Can you still land on the track? Try the same jump on a bend.
+3. Ask Codex together, “Show us where the wheels are made. Help us add a gold star to the locomotive, and explain how to move it.”
+
+When you add a game, create a new folder in games, add a link in index.html and include its build in the build script. Keep names and personal details out of public files.
+
+## Checks and hosting
+
+Run `npm run typecheck`, `npm test` and `npm run build`. The output in dist includes the arcade homepage and a self-contained games/train-racer/index.html. The optional smoke.mjs runs against that build using Linux Chromium.
+
+Select GitHub Actions in Settings → Pages. Push main or run the Arcade workflow manually. No custom domain is required.

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Alpine Express • Kelly’s Arcade</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #fff9e6;
+      background: #173447;
+      font:
+        700 21px "Barlow Condensed",
+        sans-serif;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+    }
+    #menu {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, #082538ed, transparent 69%);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: start;
+      padding: 7vw;
+    }
+    small {
+      letter-spacing: 0.18em;
+      color: #ffdb66;
+    }
+    h1 {
+      font-size: min(14vw, 21vh);
+      line-height: 0.81;
+      transform: skew(-9deg);
+      margin: 4vh 0;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      text-shadow: 0 0.04em #102f43;
+    }
+    span {
+      color: #ffbf32;
+    }
+    button {
+      background: #ffbf32;
+      color: #112f42;
+      font: 900 26px "Barlow Condensed";
+      border: none;
+      border-radius: 6px;
+      padding: 14px 38px;
+      box-shadow: 0 5px #bf561d;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #ffda68;
+    }
+    footer,
+    #hud {
+      position: absolute;
+      display: flex;
+      justify-content: space-between;
+      left: 3vw;
+      right: 3vw;
+      bottom: 3vh;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    footer {
+      justify-content: center;
+      font-size: clamp(14px, 1.6vw, 21px);
+    }
+    b,
+    footer {
+      background: #082538ed;
+      border-radius: 9px;
+      padding: 10px 18px;
+    }
+    #hud {
+      top: 3vh;
+      bottom: auto;
+      font-size: 26px;
+    }
+    #notice {
+      position: absolute;
+      top: 18%;
+      width: 100%;
+      text-align: center;
+      text-shadow: 1px 2px 4px #123;
+      font-size: 36px;
+    }
+    p {
+      margin: 0 0 4vh;
+    }
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+  <div id="menu">
+    <small>KELLY’S ARCADE &nbsp; / &nbsp; 01</small>
+    <h1>ALPINE<br /><span>EXPRESS</span></h1>
+    <p id="info"></p>
+    <button id="start">RACE &nbsp; GO</button>
+  </div>
+  <div id="hud" hidden>
+    <b id="clock"></b><b id="gate"></b><b id="speed"></b>
+  </div>
+  <div id="notice"></div>
+  <footer>
+    <span>W / ↑</span> Power　<span>S / ↓</span> Brake　<span>A D</span> Steer
+    off track　<span>SPACE</span> Hop　<span>Backspace</span> Recover　<span
+      >R</span
+    >
+    Restart　<span>Esc</span> Menu
+  </footer>
+  <script type="module" src="/src/main.ts"></script>
+</html>
