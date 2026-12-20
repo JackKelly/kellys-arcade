@@ -1,3 +1,11 @@
+import {
+  unlock,
+  toggle,
+  whistle,
+  effects,
+  clearEffects,
+  impact,
+} from "./effects";
 import "@fontsource/barlow-condensed/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import { Race, rail, warning, config, type Pose } from "./race";
@@ -32,10 +40,13 @@ function show(result = "") {
       : "Gold 30s   /   Silver 36s   /   Bronze 45s");
   el("start").textContent = result ? "RACE AGAIN   ›" : "RACE   ›";
   title();
+  clearEffects();
 }
 show();
 const keys = new Set<string>();
 function start() {
+  unlock();
+  clearEffects();
   jump = false;
   race = new Race();
   active = true;
@@ -50,6 +61,13 @@ el("start").onclick = () => {
 };
 onkeydown = (e) => {
   if (e.repeat) return;
+  if (e.code === "KeyM") {
+    toggle();
+    return;
+  }
+  if (e.target === el("sound") && ["Space", "Enter"].includes(e.code)) return;
+  unlock();
+  if (e.code === "KeyH") whistle();
   keys.add(e.code);
   if (e.code === "Escape") show();
   if (
@@ -74,7 +92,9 @@ function tick() {
   if (gas) running = true;
   if (!running) return;
   const old = race.cp;
+  const wasFree = race.free;
   race.step(gas, down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft"), jump);
+  if (wasFree && !race.free) impact();
   jump = false;
   if (old !== race.cp) {
     const diff = race.ticks - (best?.splits[old] ?? 0);
@@ -145,13 +165,22 @@ function draw() {
           : "";
 }
 function frame(now: number) {
-  acc += Math.min(0.2, (now - previous) / 1000);
+  const dt = Math.min(0.2, (now - previous) / 1000);
+  acc += dt;
   previous = now;
   while (acc >= config.dt) {
     if (active) tick();
     acc -= config.dt;
   }
   if (active) draw();
+  const level = el("speed").className;
+  const braking = keys.has("KeyS") || keys.has("ArrowDown");
+  effects(
+    dt,
+    running ? Math.abs(race.v) : 0,
+    active && !race.free,
+    level === "urgent" ? 2 : level === "danger" || braking ? 1 : 0,
+  );
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
