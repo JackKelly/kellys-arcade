@@ -7,6 +7,8 @@ export const config = {
   grip: 35,
   jump: 10,
   gravity: 21,
+  crashDelay: 1.15,
+  settleTime: 0.55,
   crashRetention: 0.64,
   capture: 6,
   dt: 1 / 60,
@@ -55,6 +57,12 @@ export class Race {
   vy = 0;
   free = false;
   derailDelay = 0;
+  settling = 0;
+  offset = { x: 0, z: 0, a: 0 };
+  get blend() {
+    const t = 1 - this.settling / config.settleTime;
+    return t * t * (3 - 2 * t);
+  }
   cool = 0;
   ticks = 0;
   cp = 0;
@@ -64,7 +72,7 @@ export class Race {
     this.s = ([0, 0.19, 0.375, 0.65, 0.86][this.cp] ?? 0) * length;
     this.p = rail(this.s);
     this.free = false;
-    this.derailDelay = this.v = this.vy = this.cool = 0;
+    this.settling = this.derailDelay = this.v = this.vy = this.cool = 0;
   }
   step(throttle: number, steer = 0, hop = false) {
     if (this.cp === 5) return;
@@ -72,6 +80,7 @@ export class Race {
       h = c.dt;
     this.ticks++;
     this.cool = Math.max(0, this.cool - h);
+    hop = hop && !this.cool;
     this.v = Math.max(
       -12,
       Math.min(
@@ -82,16 +91,24 @@ export class Race {
               this.v * (this.free ? 0.28 : 0.034)),
       ),
     );
-    if (!this.free && ((hop && !this.cool) || this.v > limit(this.s))) {
+    if (!this.free && !this.settling && (hop || this.v > limit(this.s))) {
       this.free = true;
       if (!hop) this.v *= config.crashRetention;
-      this.derailDelay = hop ? 0 : 0.85;
+      this.derailDelay = hop ? 0 : c.crashDelay;
       this.vy = hop ? c.jump : 4;
       this.cool = 1.3;
     }
     if (!this.free) {
+      if (this.settling) {
+        this.settling = Math.max(0, this.settling - h);
+        this.v = Math.min(this.v, limit(this.s) - 3, limit(this.s + 5) - 3);
+      }
       this.s += this.v * h;
       this.p = rail(this.s);
+      const remaining = 1 - this.blend;
+      this.p.x += this.offset.x * remaining;
+      this.p.z += this.offset.z * remaining;
+      this.p.a += this.offset.a * remaining;
     } else {
       const p = this.p;
       p.a += steer * h * (p.y > 0 ? 1 : 1.95);
@@ -101,7 +118,7 @@ export class Race {
       p.y = Math.max(0, p.y + this.vy * h);
       // Give an overspeed derailment time to leave the bend.
       this.derailDelay = Math.max(0, this.derailDelay - h);
-      if (!p.y && (!this.derailDelay || throttle < 0 || steer)) {
+      if (!p.y && !this.derailDelay) {
         let best = c.capture,
           nearest = -1;
         for (let i = 0; i < samples.length; i++) {
@@ -118,7 +135,15 @@ export class Race {
           if (best <= 2.5 || Math.cos(track.a - p.a) >= 0.2) {
             this.s = nearest;
             this.free = false;
-            this.p = track;
+            // Keep the current pose, then ease the residual distance and shortest yaw onto the moving rail.
+            this.settling = c.settleTime;
+            const angle = p.a - track.a;
+            this.offset = {
+              x: p.x - track.x,
+              z: p.z - track.z,
+              a: Math.atan2(Math.sin(angle), Math.cos(angle)),
+            };
+
             this.vy = 0;
             this.v = Math.min(this.v, limit(this.s) - 3, limit(this.s + 5) - 3);
           }

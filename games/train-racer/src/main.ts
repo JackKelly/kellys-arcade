@@ -1,3 +1,4 @@
+import { Object3D } from "three";
 import {
   unlock,
   toggle,
@@ -11,6 +12,8 @@ import "@fontsource/barlow-condensed/latin-700.css";
 import { Race, rail, warning, config, type Pose } from "./race";
 import { scene, camera, renderer, place, cars, title, ghost } from "./world";
 import { Wagons, centre } from "./wagons";
+const target = new Object3D();
+let wide = 0;
 let wagons: Wagons | undefined,
   nextHit = 0;
 const el = (id: string) => document.getElementById(id)!;
@@ -53,6 +56,7 @@ function start() {
   jump = false;
   race = new Race();
   wagons = undefined;
+  wide = 0;
   active = true;
   running = false;
   menu.hidden = true;
@@ -82,6 +86,7 @@ onkeydown = (e) => {
   if (active && e.code === "Backspace") {
     race.respawn();
     wagons = undefined;
+    wide = 0;
   }
   if (active && e.code === "Space" && running) jump = true;
 };
@@ -112,10 +117,13 @@ function tick() {
       impact();
       nextHit = race.ticks + 12;
     }
-  } else if (wasFree) {
+  } else if (race.settling) {
+    wagons?.step(race);
+  } else if (wagons) {
     impact();
     wagons = undefined;
   }
+  wide += ((race.free && wagons?.crash ? 1 : 0) - wide) * 0.09;
   jump = false;
   if (old !== race.cp) {
     const diff = race.ticks - (best?.splits[old] ?? 0);
@@ -159,6 +167,11 @@ function draw() {
       car.quaternion.set(q.x, q.y, q.z, q.w);
       car.position.set(b.x, b.y, b.z);
       car.translateY(-centre);
+      if (!free) {
+        place(target, rail(s - 7.4 * i));
+        car.quaternion.slerp(target.quaternion, race.blend);
+        car.position.lerp(target.position, race.blend);
+      }
     }
   }
   const replay = best?.history[Math.floor(ticks / 3) - 1];
@@ -166,7 +179,7 @@ function draw() {
   if (replay) place(ghost, replay);
   const dx = Math.sin(p.a),
     dz = -Math.cos(p.a);
-  const wide = wagons?.crash ? 1 : 0;
+
   const back = 26 + wide * 5;
   camera.position.set(
     p.x - back * dx,

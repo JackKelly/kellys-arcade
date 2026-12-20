@@ -54,3 +54,33 @@ it("stays attached when rejoining a tight corner at speed", () => {
     expect(r.free).toBe(false);
   }
 });
+it.each([
+  [0, 1],
+  [-1, 0],
+  [1, 0],
+])(
+  "keeps crash recovery independent of throttle %i and steering %i",
+  (gas, turn) => {
+    const r = new Race();
+    while (!r.free && r.ticks < 2000) r.step(1);
+    for (let i = 0; i < 60; i++) {
+      r.step(gas, turn);
+      expect(r.free).toBe(true);
+    }
+  },
+);
+it("eases onto the track without a lateral or angular snap", () => {
+  const r = new Race();
+  r.free = true;
+  r.p.x = 5;
+  r.p.a += 1;
+  r.step(0);
+  expect(r.p.x).toBe(5);
+  for (let i = 0; i < 40; i++) {
+    const { x, a } = r.p;
+    r.step(0);
+    expect(Math.abs(x - r.p.x)).toBeLessThan(0.25);
+    expect(Math.abs(a - r.p.a)).toBeLessThan(0.06);
+  }
+  expect(r.p).toEqual(rail(r.s));
+});
