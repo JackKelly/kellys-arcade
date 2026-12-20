@@ -1,6 +1,6 @@
 import "@fontsource/barlow-condensed/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
-import { Race, rail, limit, config, type Pose } from "./race";
+import { Race, rail, warning, config, type Pose } from "./race";
 import { scene, camera, renderer, place, cars, title, ghost } from "./world";
 const el = (id: string) => document.getElementById(id)!;
 const menu = el("menu"),
@@ -130,8 +130,9 @@ function draw() {
     time(ticks) + "  /  " + (best ? time(best.ticks) : "—");
   el("speed").textContent = Math.round(Math.abs(v) * 3.6) + " KM/H";
   el("gate").textContent = "GATES  " + race.cp + " / 4";
-  const danger =
-    !free && [0, 10, 20, 30, 40, 50, 60].some((d) => limit(s + d) < v + 1);
+  const level = free ? "" : warning(s, v);
+  el("speed").className = level;
+  const danger = level === "danger" || level === "urgent";
   notice.style.color = danger ? "#ffcc33" : "white";
   notice.textContent = !running
     ? "HOLD W TO GO"

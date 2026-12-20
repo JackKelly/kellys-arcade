@@ -7,7 +7,7 @@ export const config = {
   grip: 35,
   jump: 10,
   gravity: 21,
-  capture: 4,
+  capture: 6,
   dt: 1 / 60,
 };
 export const route = new CatmullRomCurve3(
@@ -53,6 +53,7 @@ export class Race {
   v = 0;
   vy = 0;
   free = false;
+  derailDelay = 0;
   cool = 0;
   ticks = 0;
   cp = 0;
@@ -62,7 +63,7 @@ export class Race {
     this.s = ([0, 0.19, 0.375, 0.65, 0.86][this.cp] ?? 0) * length;
     this.p = rail(this.s);
     this.free = false;
-    this.v = this.vy = this.cool = 0;
+    this.derailDelay = this.v = this.vy = this.cool = 0;
   }
   step(throttle: number, steer = 0, hop = false) {
     if (this.cp === 5) return;
@@ -82,6 +83,7 @@ export class Race {
     );
     if (!this.free && ((hop && !this.cool) || this.v > limit(this.s))) {
       this.free = true;
+      this.derailDelay = hop ? 0 : 0.85;
       this.vy = hop ? c.jump : 4;
       this.cool = 1.3;
     }
@@ -95,18 +97,30 @@ export class Race {
       p.z -= Math.cos(p.a) * this.v * h;
       this.vy -= c.gravity * h;
       p.y = Math.max(0, p.y + this.vy * h);
-      if (!p.y) {
-        let best = c.capture;
+      // Give an overspeed derailment time to leave the bend.
+      this.derailDelay = Math.max(0, this.derailDelay - h);
+      if (!p.y && (!this.derailDelay || throttle < 0 || steer)) {
+        let best = c.capture,
+          nearest = -1;
         for (let i = 0; i < samples.length; i++) {
           const r = samples[i],
             dist = Math.hypot(r.x - p.x, r.z - p.z);
-          if (dist < best && Math.cos(r.a - p.a) > 0.58) {
+          if (dist < best) {
             best = dist;
-            this.s = i;
-            this.free = false;
+            nearest = i;
           }
         }
-        if (!this.free) this.p = rail(this.s);
+        if (nearest >= 0) {
+          const track = rail(nearest);
+          // Crossing the rails catches from either side. Parallel approaches get a wider assist.
+          if (best <= 2.5 || Math.cos(track.a - p.a) >= 0.2) {
+            this.s = nearest;
+            this.free = false;
+            this.p = track;
+            this.vy = 0;
+            this.v = Math.min(this.v, limit(this.s) - 3, limit(this.s + 5) - 3);
+          }
+        }
       }
     }
     const gate = gates[this.cp];
@@ -123,3 +137,23 @@ export class Race {
   }
 }
 export const samples = Array.from({ length }, (_, i) => rail(i));
+
+const limits = samples.map((_, i) => limit(i));
+export function warning(s: number, v: number) {
+  if (v <= 0) return "";
+  // Measure reaction time remaining before braking must begin.
+  let margin = Infinity;
+  for (let d = 0; d <= v * 3; d++) {
+    const safe = limits[wrap(Math.floor(s) + d)];
+    if (v <= safe) continue;
+    const braking = (v * v - safe * safe) / (2 * config.brake);
+    margin = Math.min(margin, (d - braking) / v);
+  }
+  return margin < 0.55
+    ? "urgent"
+    : margin < 1.15
+      ? "danger"
+      : margin < 2
+        ? "caution"
+        : "";
+}
