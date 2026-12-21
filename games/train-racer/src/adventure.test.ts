@@ -27,3 +27,14 @@ it("returns to the run-up when the jump is missed", () => {
   expect(r.cp).toBe(1);
   expect(r.s).toBe(205);
 });
+it.each([310, 330, 340])(
+  "clears the viaduct at full throttle from %i m",
+  (start) => {
+    const r = new Race();
+    while (r.s < start && r.ticks < 700) r.step(1);
+    r.step(1, 0, true);
+    for (let i = 0; i < 100; i++) r.step(1);
+    expect(r.free).toBe(false);
+    expect(r.s).toBeGreaterThan(438);
+  },
+);

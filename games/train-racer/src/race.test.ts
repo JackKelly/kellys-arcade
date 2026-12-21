@@ -84,3 +84,12 @@ it("eases onto the track without a lateral or angular snap", () => {
   }
   expect(r.p).toEqual(rail(r.s));
 });
+it("reaches 300 km/h and leaves enough room to brake on red", () => {
+  const r = new Race();
+  while (r.ticks < 600 && warning(r.s, r.v) !== "danger") r.step(1);
+  expect(r.v * 3.6).toBeCloseTo(300);
+  expect(warning(r.s, r.v)).toBe("danger");
+  while (r.s < 490 && r.ticks < 1200) r.step(r.v > 33 ? -1 : 0);
+  expect(r.s).toBeGreaterThanOrEqual(490);
+  expect(r.free).toBe(false);
+});

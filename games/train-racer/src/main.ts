@@ -256,13 +256,13 @@ function draw() {
       : "HOLD W TO GO"
     : race.missed
       ? "MISSED THE GAP · TRY AGAIN"
-      : adventure && !free && s > gap - 100 && s < gap
-        ? s > gap - 26
+      : adventure && !free && s > gap - Math.max(100, v * 1.9) && s < gap
+        ? s > gap - Math.max(12, v * 0.54)
           ? mobile
             ? "TAP HOP NOW"
             : "SPACE · HOP NOW"
           : "BROKEN BRIDGE · GET READY"
-        : adventure && !free && s > 1440 && s < 1540
+        : adventure && !free && !danger && s > 1440 && s < 1540
           ? s > 1510
             ? "HOP NOW · STEER BETWEEN FLAGS"
             : "SHORTCUT · GET READY"

@@ -2,8 +2,8 @@ import { adventure, points, gap, slope } from "./course";
 import { CatmullRomCurve3, Vector3 } from "three";
 export const config = {
   paint: 0xe32d20,
-  speed: 52,
-  thrust: 14,
+  speed: 300 / 3.6,
+  thrust: 16,
   brake: 32,
   grip: 35,
   jump: 10,
