@@ -1,5 +1,5 @@
 import { samples, gates, type Pose } from "./race";
-import { adventure } from "./course";
+import { adventure, gap } from "./course";
 export const map = document.createElement("canvas");
 map.id = "map";
 map.width = 260;
@@ -30,6 +30,28 @@ export function updateMap(player: Pose, cp: number, replay?: Pose) {
     ctx.lineTo(206, 212);
     ctx.stroke();
     ctx.setLineDash([]);
+    // Offset the label so the train arrow stays visible over the gap.
+    const [x, y] = xy(samples[gap]);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = "#ffcb40";
+    ctx.strokeStyle = "#082538";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(26, -18, 82, 36, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(2, 0);
+    ctx.lineTo(29, -16);
+    ctx.lineTo(29, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#082538";
+    ctx.font = "900 24px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("JUMP", 67, 8);
+    ctx.restore();
   }
   function dot(p: Pose, r: number, color: string) {
     ctx.beginPath();
