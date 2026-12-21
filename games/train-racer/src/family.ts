@@ -119,3 +119,17 @@ document.querySelector<HTMLFormElement>("#addDriver")!.onsubmit = (e) => {
 open.onclick = () => dialog.showModal();
 dialog.onclose = () => open.blur();
 refresh();
+
+// Compare this attempt with each other driver's fastest lap on this course.
+export function standings(ticks: number) {
+  const entries = names
+    .flatMap((name) => {
+      const t = name === driver ? ticks : lap(name)?.ticks;
+      return t ? [{ name, ticks: t, you: name === driver }] : [];
+    })
+    .sort((a, b) => a.ticks - b.ticks);
+  return entries.map((entry) => ({
+    ...entry,
+    rank: 1 + entries.findIndex((e) => e.ticks === entry.ticks),
+  }));
+}

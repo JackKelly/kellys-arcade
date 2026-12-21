@@ -5,6 +5,8 @@ import { cars, scene } from "./world";
 // One shared noise sample supplies the steam, rail impacts and whistle breath.
 class Engine {
   ctx = new AudioContext();
+  wind = this.ctx.createGain();
+  air = this.ctx.createBiquadFilter();
   master = this.ctx.createGain();
   noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
   echo = this.ctx.createGain();
@@ -17,6 +19,20 @@ class Engine {
     this.master.connect(this.ctx.destination);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    // Filter a continuous noise loop so acceleration never retriggers the rush.
+    const source = this.ctx.createBufferSource();
+    source.buffer = this.noise;
+    source.loop = true;
+    this.air.type = "lowpass";
+    this.air.Q.value = -4;
+    this.wind.gain.value = 0;
+    source.connect(this.air).connect(this.wind).connect(this.master);
+    source.start();
+  }
+  rush(strength: number) {
+    const t = this.ctx.currentTime;
+    this.air.frequency.setTargetAtTime(380 + 1700 * strength, t, 0.14);
+    this.wind.gain.setTargetAtTime(0.44 * strength, t, 0.12);
   }
   pulse(
     hz: number,
@@ -240,4 +256,8 @@ export function setEcho(on: boolean) {
       engine.ctx.currentTime,
       0.04,
     );
+}
+
+export function wind(strength: number) {
+  engine?.rush(strength);
 }

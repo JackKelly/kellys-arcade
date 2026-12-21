@@ -1,8 +1,8 @@
 import { controls, held, releaseAll, mobile } from "./touch";
-import { personal, opponent as best, saveLap } from "./family";
+import { personal, opponent as best, saveLap, standings } from "./family";
 import { adventure, altitude, medals, tunnel, gap } from "./course";
 import { map, updateMap } from "./map";
-import { setEcho } from "./effects";
+import { setEcho, wind } from "./effects";
 import { Object3D } from "three";
 import {
   unlock,
@@ -46,7 +46,17 @@ document
 function time(t: number) {
   return (t / 60).toFixed(2) + "s";
 }
-function show(result = "") {
+const finish = el("finish");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const baseFov = camera.fov;
+function resetSpeed() {
+  camera.fov = baseFov;
+  camera.updateProjectionMatrix();
+  wind(0);
+}
+function show() {
+  finish.hidden = true;
+  resetSpeed();
   releaseAll();
   map.hidden = true;
   setEcho(false);
@@ -56,10 +66,9 @@ function show(result = "") {
   hud.hidden = true;
   notice.textContent = "";
   el("info").textContent =
-    (result ? result + "  •  " : "") +
     (personal ? "Best " + time(personal.ticks) + " · " : "") +
     `Gold ${medals[0]}s / Silver ${medals[1]}s / Bronze ${medals[2]}s`;
-  el("start").textContent = result ? "RACE AGAIN   ›" : "RACE   ›";
+  el("start").textContent = "RACE   ›";
   renderer.domElement.style.filter = "";
   title();
   clearEffects();
@@ -69,7 +78,73 @@ el("family").addEventListener("close", () => {
 });
 show();
 const keys = new Set<string>();
+function results(ticks: number, prior?: number) {
+  show();
+  menu.hidden = true;
+  finish.hidden = false;
+  const rows = standings(ticks);
+  const self = rows.find((e) => e.you)!;
+  const medal =
+    ["Gold", "Silver", "Bronze"][medals.findIndex((m) => ticks <= m * 60)] ??
+    "Finished";
+  el("resultTitle").textContent =
+    self.name + " · " + (adventure ? "Alpine Adventure" : "Alpine Express");
+  el("lapTime").textContent = time(ticks);
+  el("award").textContent =
+    medal +
+    (prior === undefined
+      ? " · First lap"
+      : ticks < prior
+        ? " · New personal best"
+        : ticks === prior
+          ? " · Equal best"
+          : "");
+  el("delta").textContent =
+    prior === undefined
+      ? "Gold target " + medals[0] + "s"
+      : ticks === prior
+        ? "Personal best " + time(prior)
+        : time(Math.abs(ticks - prior)) +
+          (ticks < prior ? " faster than your old best" : " behind your best");
+  el("placing").textContent =
+    rows.length > 1
+      ? "This lap · #" + self.rank + " of " + rows.length
+      : "First driver on the board";
+  const list = el("times");
+  list.replaceChildren();
+  for (const entry of rows) {
+    const row = document.createElement("li");
+    if (entry.you) row.className = "current";
+    const diff = entry.ticks - ticks;
+    for (const label of [
+      String(entry.rank),
+      entry.name,
+      time(entry.ticks),
+      entry.you
+        ? "You"
+        : diff === 0
+          ? "Tie"
+          : (diff > 0 ? "+" : "−") + time(Math.abs(diff)),
+    ]) {
+      const cell = document.createElement("div");
+      cell.textContent = label;
+      row.append(cell);
+    }
+    list.append(row);
+  }
+  list.scrollTop =
+    list.querySelector<HTMLElement>(".current")!.offsetTop -
+    list.clientHeight / 2;
+  el("comparison").textContent =
+    rows.length > 1
+      ? "Other drivers’ best laps · gaps to you"
+      : "Add another driver in Family leaderboard.";
+}
+el("retry").onclick = () => start();
+el("home").onclick = () => show();
 function start() {
+  finish.hidden = true;
+  resetSpeed();
   releaseAll();
   unlock();
   clearEffects();
@@ -94,6 +169,7 @@ onkeydown = (e) => {
     (e.target === el("standings") && ["Space", "Enter"].includes(e.code))
   )
     return;
+  if (e.target === el("home") && ["Space", "Enter"].includes(e.code)) return;
   if (e.repeat || (e.target instanceof HTMLAnchorElement && e.code === "Enter"))
     return;
   if (e.code === "KeyM") {
@@ -129,6 +205,7 @@ onkeyup = (e) => keys.delete(e.code);
 function pause() {
   releaseAll();
   jump = false;
+  wind(0);
   keys.clear();
   running = false;
 }
@@ -177,23 +254,9 @@ function tick() {
     until = race.ticks + 55;
     if (race.cp === 5) {
       const t = race.ticks;
-      const improved = saveLap({
-        ticks: t,
-        history: race.history,
-        splits: race.splits,
-      });
-      show(
-        (improved ? "NEW BEST · " : "") +
-          (t <= medals[0] * 60
-            ? "GOLD"
-            : t <= medals[1] * 60
-              ? "SILVER"
-              : t <= medals[2] * 60
-                ? "BRONZE"
-                : "FINISH") +
-          "   " +
-          time(t),
-      );
+      const prior = personal?.ticks;
+      saveLap({ ticks: t, history: race.history, splits: race.splits });
+      results(t, prior);
     }
   }
 }
@@ -284,7 +347,14 @@ function frame(now: number) {
     if (active) tick();
     acc -= config.dt;
   }
-  if (active) draw();
+  if (active) {
+    const speed = Math.min(1, Math.max(0, race.v / config.speed));
+    const target = baseFov + (reduced.matches ? 0 : 21 * speed ** 2);
+    camera.fov += (target - camera.fov) * (1 - Math.exp(-5 * dt));
+    camera.updateProjectionMatrix();
+    wind(running ? speed ** 3 : 0);
+    draw();
+  }
   const level = el("speed").className;
   const braking = held("KeyS") || keys.has("KeyS") || keys.has("ArrowDown");
   effects(
