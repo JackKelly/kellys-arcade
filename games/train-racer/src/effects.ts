@@ -72,6 +72,8 @@ try {
 } catch {}
 function update() {
   button.textContent = muted ? "M · SOUND OFF" : "M · SOUND ON";
+  if (document.body.classList.contains("mobile"))
+    button.textContent = muted ? "Sound off" : "Sound on";
   button.setAttribute("aria-pressed", String(muted));
   if (engine)
     engine.master.gain.setTargetAtTime(

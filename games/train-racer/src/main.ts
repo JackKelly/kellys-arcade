@@ -1,3 +1,4 @@
+import { controls, held, releaseAll, mobile } from "./touch";
 import { personal, opponent as best, saveLap } from "./family";
 import { adventure, altitude, medals, tunnel, gap } from "./course";
 import { map, updateMap } from "./map";
@@ -45,6 +46,7 @@ function time(t: number) {
   return (t / 60).toFixed(2) + "s";
 }
 function show(result = "") {
+  releaseAll();
   map.hidden = true;
   setEcho(false);
   active = running = false;
@@ -67,6 +69,7 @@ el("family").addEventListener("close", () => {
 show();
 const keys = new Set<string>();
 function start() {
+  releaseAll();
   unlock();
   clearEffects();
   jump = false;
@@ -97,33 +100,50 @@ onkeydown = (e) => {
     return;
   }
   if (e.target === el("sound") && ["Space", "Enter"].includes(e.code)) return;
-  unlock();
-  if (e.code === "KeyH") whistle();
   keys.add(e.code);
-  if (e.code === "Escape") show();
+  action(e.code);
+};
+function action(code: string) {
+  unlock();
+  if (code === "KeyH") whistle();
+
+  if (code === "Escape") show();
   if (
-    e.code === "KeyR" ||
-    (!active && ["Enter", "KeyW", "ArrowUp", "Space"].includes(e.code))
+    code === "KeyR" ||
+    (!active && ["Enter", "KeyW", "ArrowUp", "Space"].includes(code))
   )
     start();
-  if (active && e.code === "Backspace") {
+  if (active && code === "Backspace") {
     race.respawn();
     wagons = undefined;
     wide = 0;
   }
-  if (active && e.code === "Space" && running) jump = true;
-};
+  if (active && code === "Space" && running) jump = true;
+}
+controls(action);
+if (mobile) {
+  document.body.append(el("sound"));
+}
 onkeyup = (e) => keys.delete(e.code);
-onblur = () => {
+function pause() {
+  releaseAll();
+  jump = false;
   keys.clear();
   running = false;
-};
+}
+onblur = pause;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) pause();
+});
 let jump = false,
   previous = performance.now(),
   acc = 0;
 function tick() {
-  const down = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
-  const gas = down("KeyW", "ArrowUp") - down("KeyS", "ArrowDown");
+  const down = (a: string, b: string) =>
+    Number(held(a) || keys.has(a) || keys.has(b));
+  const gas = held("KeyS")
+    ? -1
+    : down("KeyW", "ArrowUp") - down("KeyS", "ArrowDown");
   if (gas) running = true;
   if (!running) return;
   const old = race.cp;
@@ -229,19 +249,25 @@ function draw() {
   const danger = level === "danger" || level === "urgent";
   notice.style.color = danger ? "#ffcc33" : "white";
   notice.textContent = !running
-    ? "HOLD W TO GO"
+    ? mobile
+      ? "HOLD GO TO START"
+      : "HOLD W TO GO"
     : race.missed
       ? "MISSED THE GAP · TRY AGAIN"
       : adventure && !free && s > gap - 100 && s < gap
         ? s > gap - 26
-          ? "SPACE · HOP NOW"
+          ? mobile
+            ? "TAP HOP NOW"
+            : "SPACE · HOP NOW"
           : "BROKEN BRIDGE · GET READY"
         : adventure && !free && s > 1440 && s < 1540
           ? s > 1510
             ? "HOP NOW · STEER BETWEEN FLAGS"
             : "SHORTCUT · GET READY"
           : free
-            ? "OFF TRACK  ·  STEER A / D"
+            ? mobile
+              ? "OFF TRACK · STEER ◀ ▶"
+              : "OFF TRACK  ·  STEER A / D"
             : danger
               ? "BRAKE  ▼  120 KM/H"
               : ticks < until
@@ -258,7 +284,7 @@ function frame(now: number) {
   }
   if (active) draw();
   const level = el("speed").className;
-  const braking = keys.has("KeyS") || keys.has("ArrowDown");
+  const braking = held("KeyS") || keys.has("KeyS") || keys.has("ArrowDown");
   effects(
     dt,
     running ? Math.abs(race.v) : 0,

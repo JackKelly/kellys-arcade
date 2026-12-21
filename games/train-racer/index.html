@@ -262,6 +262,207 @@
       font-size: 16px;
       color: #bcdde9;
     }
+
+    #pad {
+      display: none;
+    }
+    .mobile footer {
+      display: none;
+    }
+    .mobile #menu {
+      overflow: auto;
+      padding: 4vh 5vw;
+      background: linear-gradient(90deg, #082538ed, transparent 95%);
+    }
+    .mobile #info {
+      font-size: clamp(15px, 4vw, 19px);
+      text-shadow: 0 1px 3px #082538;
+    }
+    .mobile #actions {
+      gap: 10px;
+    }
+    .mobile nav a,
+    .mobile #actions button {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+    }
+    .mobile #hud {
+      left: 2%;
+      right: 2%;
+      gap: 2px;
+      top: 2vh;
+      font-size: clamp(14px, 4vw, 20px);
+      flex-wrap: nowrap;
+    }
+    .mobile #hud b {
+      padding: 6px 8px;
+    }
+    .mobile #notice {
+      top: 17%;
+      font-size: clamp(17px, 4vw, 24px);
+      padding: 0 22%;
+      pointer-events: none;
+    }
+    .mobile #map {
+      width: min(22vw, 24vh);
+      top: max(55px, 17vh);
+      right: 2%;
+    }
+    .mobile #hud:not([hidden]) ~ #pad {
+      display: block;
+    }
+    .mobile #pad,
+    .mobile canvas {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    #pad section {
+      position: absolute;
+      display: flex;
+      gap: 8px;
+      bottom: max(4vh, env(safe-area-inset-bottom));
+      align-items: end;
+    }
+    #pad button {
+      touch-action: none;
+      color: white;
+      background: #09283ee6;
+      border: 2px solid #ffffff85;
+      box-shadow: 0 3px 0 #122c3d;
+      border-radius: 16px;
+      padding: 0;
+      font-size: clamp(17px, 3vw, 23px);
+      width: clamp(56px, 14vw, 82px);
+      height: clamp(60px, 17vh, 82px);
+    }
+    #pad .left {
+      left: 3%;
+      display: grid;
+      grid-template-columns: auto auto;
+    }
+    #pad .right {
+      right: 3%;
+    }
+    #pad .left button:first-child {
+      grid-column: 1/3;
+      width: 100%;
+      height: clamp(48px, 13vh, 66px);
+      background: #ffbf32;
+      color: #102f43;
+    }
+    #pad .right button:first-child {
+      background: #a82b24ed;
+    }
+    #pad .right button:last-child {
+      background: #006956ee;
+      height: clamp(86px, 25vh, 124px);
+    }
+    #pad .tools {
+      left: 2%;
+      top: max(55px, 17vh);
+      bottom: auto;
+      flex-direction: column;
+      align-items: start;
+      gap: 5px;
+    }
+    #pad .tools button {
+      font-size: 15px;
+      height: 44px;
+      width: 70px;
+      border-radius: 9px;
+      border: 0;
+    }
+    #pad button.pressed {
+      filter: brightness(1.5);
+      transform: translateY(3px);
+      box-shadow: none;
+    }
+    @media (orientation: landscape) {
+      #pad .tools {
+        flex-direction: row;
+        top: max(55px, 17vh);
+        bottom: auto;
+        left: 3%;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .mobile #notice {
+        top: max(48px, 15vh);
+      }
+      .mobile #menu {
+        padding: 2vh 5vw;
+      }
+      .mobile h1 {
+        font-size: 15vh;
+      }
+      .mobile #standings {
+        font-size: 16px;
+      }
+    }
+    @media (max-width: 550px) and (orientation: landscape) {
+      #pad .tools button {
+        width: 56px;
+        font-size: 13px;
+      }
+      #pad button {
+        width: 11vw;
+      }
+    }
+    @media (orientation: portrait) {
+      .mobile h1 {
+        font-size: 19vw;
+      }
+      .mobile #menu {
+        background: #08253885;
+      }
+      .mobile #notice {
+        top: 9%;
+        padding: 0 6%;
+      }
+    }
+    .mobile #sound {
+      position: absolute;
+      right: 2%;
+      top: 2vh;
+      min-height: 44px;
+      font-size: 16px;
+      touch-action: manipulation;
+    }
+    .mobile #hud:not([hidden]) ~ #sound {
+      top: auto;
+      bottom: calc(
+        max(4vh, env(safe-area-inset-bottom)) + clamp(86px, 25vh, 124px) + 14px
+      );
+      right: 3%;
+    }
+    #pad [aria-label^="Steer"]::before {
+      content: "";
+      display: block;
+      margin: auto;
+      width: 0;
+      height: 0;
+      border: 13px solid transparent;
+      border-right: 19px solid white;
+      transform: translateX(-10px);
+    }
+    #pad [data-key="KeyD"]::before {
+      transform: rotate(180deg) translateX(-10px);
+    }
+    @media (orientation: landscape) and (max-height: 350px) {
+      .mobile #map {
+        width: 21vh;
+      }
+      .mobile #notice {
+        font-size: 16px;
+        padding: 0 26%;
+      }
+      .mobile #menu {
+        justify-content: safe center;
+      }
+    }
   </style>
   <div id="menu">
     <small>KELLY’S ARCADE &nbsp; / &nbsp; 01</small>
@@ -300,6 +501,22 @@
     <b id="clock"></b><b id="gate"></b><b id="speed"></b>
   </div>
   <div id="notice"></div>
+  <div id="pad">
+    <section class="left">
+      <button data-key="Space">HOP</button
+      ><button data-key="KeyA" aria-label="Steer left"></button
+      ><button data-key="KeyD" aria-label="Steer right"></button>
+    </section>
+    <section class="right">
+      <button data-key="KeyS">BRAKE</button><button data-key="KeyW">GO</button>
+    </section>
+    <section class="tools">
+      <button data-key="Escape">Menu</button
+      ><button data-key="KeyR">Restart</button
+      ><button data-key="Backspace">Recover</button
+      ><button data-key="KeyH">Whistle</button>
+    </section>
+  </div>
   <footer>
     <span>W / ↑</span> Power　<span>S / ↓</span> Brake　<span>A D</span> Steer
     off track　<span>SPACE</span> Hop　<span>Backspace</span> Recover　<span
