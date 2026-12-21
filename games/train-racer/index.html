@@ -131,10 +131,58 @@
       gap: 5px;
       font-size: clamp(13px, 1.4vw, 20px);
     }
+    #map {
+      position: absolute;
+      right: 3vw;
+      top: 20%;
+      width: min(16vw, 25vh);
+      background: #082538ca;
+      border-radius: 14px;
+      pointer-events: none;
+    }
+    nav {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 2vh;
+    }
+    nav a {
+      background: #102e45;
+      color: white;
+      text-decoration: none;
+      padding: 7px 12px;
+      border-radius: 5px;
+      font-size: clamp(15px, 2.7vh, 22px);
+    }
+    nav a[aria-current] {
+      background: #ffbf32;
+      color: #102e45;
+    }
+    h1 {
+      font-size: min(12vw, 16vh);
+      margin: 2.5vh 0;
+    }
+    p {
+      margin-bottom: 2vh;
+    }
+    #menu {
+      padding-bottom: 14vh;
+    }
+    @media (max-height: 550px) {
+      #menu {
+        padding-top: 1vh;
+      }
+      #start {
+        padding: 6px 20px;
+      }
+    }
   </style>
   <div id="menu">
     <small>KELLY’S ARCADE &nbsp; / &nbsp; 01</small>
     <h1>ALPINE<br /><span>EXPRESS</span></h1>
+    <nav>
+      <a href="?course=classic">01 · Alpine Express</a
+      ><a href="?course=adventure">02 · Alpine Adventure</a>
+    </nav>
     <p id="info"></p>
     <button id="start">RACE &nbsp; GO</button>
   </div>

@@ -1,3 +1,4 @@
+import { adventure, altitude, bank, slope, gap, tunnel } from "./course";
 import * as T from "three";
 import { config, samples, gates, rail, type Pose } from "./race";
 export const scene = new T.Scene(),
@@ -60,8 +61,8 @@ function rand() {
 shape(scene, 0x8fc856, 100, -1, 0, 2400, 2, 2400);
 for (let i = 0; i < 65; i++) {
   const a = i * 2.4,
-    r = 350 + rand() * 160,
-    x = 110 + r * Math.cos(a),
+    r = (adventure ? 860 : 350) + rand() * 160,
+    x = (adventure ? 320 : 110) + r * Math.cos(a),
     z = r * Math.sin(a),
     h = 85 + rand() * 210;
   shape(scene, i % 2 ? 0x567a90 : 0x66879c, x, h / 2 - 3, z, 230, h, 230, cone);
@@ -69,10 +70,11 @@ for (let i = 0; i < 65; i++) {
   shape(scene, 0x478659, x, h * 0.09 - 10, z, 225, h * 0.24, 225, ball);
   shape(scene, 0xffffff, x * 0.65, 55 + rand() * 55, z * 0.65, 65, 9, 23, ball);
 }
-for (let i = 0; i < 1500; i++) {
-  let x = rand() * 620 - 200,
-    z = rand() * 590 - 295;
+for (let i = 0; i < (adventure ? 3500 : 1500); i++) {
+  let x = rand() * (adventure ? 1060 : 620) - 200,
+    z = adventure ? rand() * 1360 - 740 : rand() * 590 - 295;
   if (
+    (adventure && (z < -45 || (x > 590 && Math.abs(z) < 250))) ||
     samples.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < 144) ||
     (x > 95 && x < 250 && Math.abs(z) < 95)
   )
@@ -93,33 +95,126 @@ for (let i = 0; i < 1500; i++) {
   );
   shape(scene, 0x739d48, x, 0.01, z, h * 0.7, 0.04, h * 0.45, round);
 }
-samples.forEach(({ x, z, a }, i) => {
-  shape(scene, 0x948574, x, 0.025, z, 4, 0.08, 1.15, box, a);
-  shape(scene, 0x684539, x, 0.115, z, 3.4, 0.14, 0.42, box, a);
-  for (const k of [-1, 1]) {
+if (adventure) {
+  // Raised mountain shelf cut by the lake.
+  for (let z = -840; z < -45; z += 2) {
+    const h = altitude(z);
+    if (z < -282 && z > -438) {
+      shape(scene, 0x13b8c9, 0, 0.15, z, 570, 0.3, 2.1);
+      for (const side of [-1, 1])
+        shape(scene, 0x537875, side * 650, h / 2, z, 730, h, 2.1);
+    } else {
+      shape(scene, 0x78b65a, 250, h - 0.18, z, 1900, 0.32, 2.18).rotation.x =
+        Math.atan(slope(z));
+      if (z === -282 || z === -438)
+        shape(scene, 0x526778, 0, h / 2 - 0.1, z, 570, h - 0.2, 2);
+    }
+  }
+  for (let i = 0; i < 34; i++) {
+    const x = (i % 2 ? 1 : -1) * (110 + rand() * 170),
+      z = -505 - rand() * 62,
+      h = 50 + rand() * 108;
+    if (x > 0) continue;
+    shape(scene, 0x526579, x, 47 + h / 2, z, 105, h, 105, cone);
+    shape(scene, 0xf8fcff, x, 47 + h * 0.85, z, 32, h * 0.31, 32, cone);
+  }
+  for (let i = 0; i < 700; i++) {
+    const x = rand() * 1020 - 180,
+      z = -690 + rand() * 610;
+    if (
+      (z < -282 && z > -438 && x < 290) ||
+      samples.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 380) ||
+      (x > 610 && x < 700 && z > -230)
+    )
+      continue;
+    const y = altitude(z),
+      h = rand() * 12 + 6;
     shape(
       scene,
-      0xb3c0c6,
-      x + k * Math.cos(a),
-      0.21,
-      z + k * Math.sin(a),
-      0.16,
-      0.19,
-      1.09,
+      0x174d43,
+      x,
+      y + h * 0.35,
+      z,
+      h * 0.62,
+      h * 0.84,
+      h * 0.62,
+      cone,
+    );
+    shape(
+      scene,
+      0x337957,
+      x,
+      y + h * 0.72,
+      z,
+      h * 0.47,
+      h * 0.69,
+      h * 0.47,
+      cone,
+    );
+  }
+  for (let i = 0; i < 120; i++) {
+    const x = rand() * 540 - 270,
+      z = -290 - rand() * 140;
+    shape(scene, 0x7ce4e9, x, 0.34, z, rand() * 13, 0.06, 0.45);
+  }
+  for (let i = 0; i < 17; i++) {
+    const h = 40 + rand() * 56;
+    shape(scene, 0x596a79, 240 + i * 10, 65 + h / 2, -591, 60, h, 76, cone);
+  }
+  // Mark the downhill shortcut with pairs of turquoise flags.
+  for (let z = -170; z < 160; z += 12)
+    for (const side of [-1, 1]) {
+      const x = 655 + side * 9;
+      shape(scene, ink, x, altitude(z) + 1.5, z, 0.15, 3, 0.15);
+      shape(scene, 0x00ffe5, x, altitude(z) + 3, z, 2, 0.95, 0.2);
+    }
+}
+samples.forEach(({ x, z, a }, i) => {
+  const h = altitude(z),
+    roll = bank(x, z),
+    pitch = Math.atan(slope(z) * Math.cos(a));
+  if (adventure && i >= gap && i < gap + 16) return;
+  const part = (
+    c: number,
+    l: number,
+    y: number,
+    w: number,
+    height: number,
+    d: number,
+  ) => {
+    const m = shape(
+      scene,
+      c,
+      x + l * Math.cos(a),
+      h + y - l * Math.sin(roll) + Math.abs(roll) * 2,
+      z + l * Math.sin(a),
+      w,
+      height,
+      d,
       box,
       a,
     );
-    if (i % 10 === 0)
-      shape(
-        scene,
-        0xf9dc63,
-        x + k * 4 * Math.cos(a),
-        0.48,
-        z + k * 4 * Math.sin(a),
-        0.16,
-        1,
-        0.16,
-      );
+    m.rotation.set(pitch, -a, -roll, "YXZ");
+  };
+  if (adventure && i >= 282 && i < 438) {
+    part(0x435269, 0, -0.95, 8, 1.85, 1.1);
+    if (i % 18 === 0) shape(scene, 0xa49d90, x, h / 2 - 1, z, 5, h, 4);
+    for (const k of [-1, 1])
+      part(i % 4 < 2 ? gold : ink, k * 3.8, 0.35, 0.36, 0.7, 1.05);
+    if (i >= 318 && i < 346) part(0xffba00, 0, 0.23, 3, 0.04, 0.45);
+  }
+  if (tunnel(x, z)) {
+    part(0x142134, 0, 18, 34, 3, 1.3);
+    for (const side of [-1, 1]) {
+      part(0x1b283d, side * 16, 8, 2, 17, 1.3);
+      if (i % 10 === 0) part(0xffd374, side * 14.8, 6, 0.6, 1, 3);
+    }
+  }
+  part(0x948574, 0, 0.025, 4, 0.08, 1.15);
+  part(0x684539, 0, 0.115, 3.4, 0.14, 0.42);
+  for (const k of [-1, 1]) {
+    part(0xb3c0c6, k, 0.21, 0.16, 0.19, 1.12);
+    if (i % 10 === 0) part(0xf9dc63, k * 4, 0.48, 0.16, 1, 0.16);
   }
 });
 gates.forEach(({ x, z, a }, i) => {
@@ -129,7 +224,7 @@ gates.forEach(({ x, z, a }, i) => {
         scene,
         j % 2 ? ink : gold,
         x + k * 5.8 * Math.cos(a),
-        j + 0.5,
+        altitude(z) + j + 0.5,
         z + k * 5.8 * Math.sin(a),
         0.6,
         1,
@@ -142,7 +237,7 @@ gates.forEach(({ x, z, a }, i) => {
       scene,
       j % 2 ? white : i === 4 ? ink : red,
       x + j * Math.cos(a),
-      14,
+      altitude(z) + 14,
       z + j * Math.sin(a),
       1,
       1.1,
@@ -237,8 +332,9 @@ ghost.traverse((o) => {
 });
 scene.add(ghost);
 export function place(o: T.Object3D, p: Pose) {
-  o.position.set(p.x, p.y, p.z);
-  o.rotation.set(0, -p.a, 0);
+  const roll = bank(p.x, p.z);
+  o.position.set(p.x, p.y + altitude(p.z) + 2 * roll, p.z);
+  o.rotation.set(Math.atan(slope(p.z) * Math.cos(p.a)), -p.a, -roll, "YXZ");
 }
 export function title() {
   cars.forEach((o, i) => place(o, rail(22 - i * 7.4)));

@@ -1,0 +1,29 @@
+import { it, expect, vi } from "vitest";
+vi.hoisted(() => vi.stubGlobal("location", { search: "?course=adventure" }));
+import { Race, rail } from "./race";
+it("finishes the mountain loop", () => {
+  const r = new Race();
+  while (r.ticks < 7500 && r.cp < 5) {
+    r.step(r.s < 1420 ? 1 : r.v > 33 ? -1 : 1, 0, r.s >= 333 && r.s < 335);
+    if (r.free && r.s > 400) break;
+  }
+  expect(r.cp).toBe(5);
+  expect(r.ticks / 60).toBeLessThan(90);
+});
+it("can jump the shortcut and rejoin before gate three", () => {
+  const r = new Race();
+  r.s = 1525;
+  r.p = rail(r.s);
+  r.v = 46;
+  r.cp = 2;
+  r.step(1, 0, true);
+  for (let i = 0; i < 500 && r.free; i++) r.step(1);
+  expect(r.s).toBeGreaterThan(2000);
+  expect(r.free).toBe(false);
+});
+it("returns to the run-up when the jump is missed", () => {
+  const r = new Race();
+  while (!r.missed && r.ticks < 1000) r.step(1);
+  expect(r.cp).toBe(1);
+  expect(r.s).toBe(205);
+});

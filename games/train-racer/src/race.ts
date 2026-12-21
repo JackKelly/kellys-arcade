@@ -1,3 +1,4 @@
+import { adventure, points, gap, slope } from "./course";
 import { CatmullRomCurve3, Vector3 } from "three";
 export const config = {
   paint: 0xe32d20,
@@ -14,22 +15,25 @@ export const config = {
   dt: 1 / 60,
 };
 export const route = new CatmullRomCurve3(
-  [
-    [0, 0],
-    [0, -100],
-    [35, -170],
-    [135, -210],
-    [220, -170],
-    [220, -95],
-    [132, -60],
-    [112, -20],
-    [155, 24],
-    [244, 60],
-    [255, 135],
-    [170, 190],
-    [45, 164],
-    [0, 100],
-  ].map(([x, z]) => new Vector3(x, 0, z)),
+  (adventure
+    ? points
+    : [
+        [0, 0],
+        [0, -100],
+        [35, -170],
+        [135, -210],
+        [220, -170],
+        [220, -95],
+        [132, -60],
+        [112, -20],
+        [155, 24],
+        [244, 60],
+        [255, 135],
+        [170, 190],
+        [45, 164],
+        [0, 100],
+      ]
+  ).map(([x, z]) => new Vector3(x, 0, z)),
   true,
 );
 route.arcLengthDivisions = 3000;
@@ -48,7 +52,10 @@ export function limit(s: number) {
     Math.sqrt((wrap(s) < length * 0.37 ? 120 : config.grip) / turn),
   );
 }
-export const gates = [0.19, 0.375, 0.65, 0.86, 1].map((f) => rail(length * f));
+const marks = adventure
+  ? [205, 1280, 2310, length - 375, length]
+  : [0.19, 0.375, 0.65, 0.86, 1].map((f) => length * f);
+export const gates = marks.map(rail);
 export type Pose = ReturnType<typeof rail>;
 export class Race {
   p = rail(0);
@@ -63,13 +70,14 @@ export class Race {
     const t = 1 - this.settling / config.settleTime;
     return t * t * (3 - 2 * t);
   }
+  missed = 0;
   cool = 0;
   ticks = 0;
   cp = 0;
   splits: number[] = [];
   history: Pose[] = [];
   respawn() {
-    this.s = ([0, 0.19, 0.375, 0.65, 0.86][this.cp] ?? 0) * length;
+    this.s = this.cp ? marks[this.cp - 1] : 0;
     this.p = rail(this.s);
     this.free = false;
     this.settling = this.derailDelay = this.v = this.vy = this.cool = 0;
@@ -79,6 +87,7 @@ export class Race {
     const c = config,
       h = c.dt;
     this.ticks++;
+    this.missed = Math.max(0, this.missed - h);
     this.cool = Math.max(0, this.cool - h);
     hop = hop && !this.cool;
     this.v = Math.max(
@@ -88,7 +97,8 @@ export class Race {
         this.v +
           h *
             (throttle * (throttle < 0 ? c.brake : c.thrust) -
-              this.v * (this.free ? 0.28 : 0.034)),
+              this.v * (this.free ? 0.28 : 0.034) -
+              24 * slope(this.p.z) * Math.cos(this.p.a)),
       ),
     );
     if (!this.free && !this.settling && (hop || this.v > limit(this.s))) {
@@ -149,6 +159,18 @@ export class Race {
           }
         }
       }
+    }
+    if (
+      adventure &&
+      Math.abs(this.p.x) < 285 &&
+      -this.p.z > 282 &&
+      -this.p.z < 438 &&
+      (Math.abs(this.p.x - rail(-this.p.z).x) > 4 ||
+        (-this.p.z >= gap && -this.p.z < gap + 16)) &&
+      this.p.y <= 0
+    ) {
+      this.respawn();
+      this.missed = 1.4;
     }
     const gate = gates[this.cp];
     if (

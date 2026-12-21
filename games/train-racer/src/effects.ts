@@ -6,7 +6,13 @@ class Engine {
   ctx = new AudioContext();
   master = this.ctx.createGain();
   noise = this.ctx.createBuffer(1, this.ctx.sampleRate, this.ctx.sampleRate);
+  echo = this.ctx.createGain();
   constructor() {
+    const delay = this.ctx.createDelay();
+    delay.delayTime.value = 0.17;
+    this.echo.gain.value = 0;
+    this.master.connect(delay).connect(this.echo).connect(this.ctx.destination);
+
     this.master.connect(this.ctx.destination);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -208,4 +214,12 @@ export function effects(
     else p.velocity.y -= 39 * dt;
     m.material.opacity = Math.max(0, p.life) * (p.steam ? 0.63 : 1.6);
   }
+}
+export function setEcho(on: boolean) {
+  if (engine)
+    engine.echo.gain.setTargetAtTime(
+      on && !muted ? 0.42 : 0,
+      engine.ctx.currentTime,
+      0.04,
+    );
 }

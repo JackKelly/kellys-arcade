@@ -1,3 +1,6 @@
+import { adventure, altitude, medals, recordKey, tunnel, gap } from "./course";
+import { map, updateMap } from "./map";
+import { setEcho } from "./effects";
 import { Object3D } from "three";
 import {
   unlock,
@@ -26,14 +29,19 @@ let race = new Race(),
   message = "",
   until = 0;
 type Best = { ticks: number; history: Pose[]; splits: number[] };
+document
+  .querySelectorAll("nav a")
+  [adventure ? 1 : 0].setAttribute("aria-current", "page");
 let best: Best | undefined;
 try {
-  best = JSON.parse(localStorage.alpine1);
+  best = JSON.parse(localStorage[recordKey]);
 } catch {}
 function time(t: number) {
   return (t / 60).toFixed(2) + "s";
 }
 function show(result = "") {
+  map.hidden = true;
+  setEcho(false);
   active = running = false;
   ghost.visible = false;
   menu.hidden = false;
@@ -41,10 +49,10 @@ function show(result = "") {
   notice.textContent = "";
   el("info").textContent =
     (result ? result + "  •  " : "") +
-    (best
-      ? "Best " + time(best.ticks)
-      : "Gold 30s   /   Silver 36s   /   Bronze 45s");
+    (best ? "Best " + time(best.ticks) + " · " : "") +
+    `Gold ${medals[0]}s / Silver ${medals[1]}s / Bronze ${medals[2]}s`;
   el("start").textContent = result ? "RACE AGAIN   ›" : "RACE   ›";
+  renderer.domElement.style.filter = "";
   title();
   clearEffects();
 }
@@ -57,6 +65,7 @@ function start() {
   race = new Race();
   wagons = undefined;
   wide = 0;
+  map.hidden = false;
   active = true;
   running = false;
   menu.hidden = true;
@@ -68,7 +77,8 @@ el("start").onclick = () => {
   el("start").blur();
 };
 onkeydown = (e) => {
-  if (e.repeat) return;
+  if (e.repeat || (e.target instanceof HTMLAnchorElement && e.code === "Enter"))
+    return;
   if (e.code === "KeyM") {
     toggle();
     return;
@@ -136,15 +146,15 @@ function tick() {
       if (!best || best.ticks > t) {
         best = { ticks: t, history: race.history, splits: race.splits };
         try {
-          localStorage.alpine1 = JSON.stringify(best);
+          localStorage[recordKey] = JSON.stringify(best);
         } catch {}
       }
       show(
-        (t <= 1800
+        (t <= medals[0] * 60
           ? "GOLD"
-          : t <= 2160
+          : t <= medals[1] * 60
             ? "SILVER"
-            : t <= 2700
+            : t <= medals[2] * 60
               ? "BRONZE"
               : "FINISH") +
           "   " +
@@ -165,7 +175,7 @@ function draw() {
       const q = body.quaternion,
         b = body.position;
       car.quaternion.set(q.x, q.y, q.z, q.w);
-      car.position.set(b.x, b.y, b.z);
+      car.position.set(b.x, b.y + altitude(b.z), b.z);
       car.translateY(-centre);
       if (!free) {
         place(target, rail(s - 7.4 * i));
@@ -175,6 +185,12 @@ function draw() {
     }
   }
   const replay = best?.history[Math.floor(ticks / 3) - 1];
+  updateMap(p, race.cp, replay);
+  const inside = tunnel(p.x, p.z);
+  setEcho(inside);
+  renderer.domElement.style.filter = inside
+    ? "brightness(.48) saturate(.8)"
+    : "";
   ghost.visible = !!replay;
   if (replay) place(ghost, replay);
   const dx = Math.sin(p.a),
@@ -183,12 +199,12 @@ function draw() {
   const back = 26 + wide * 5;
   camera.position.set(
     p.x - back * dx,
-    13 + wide * 6 + p.y * 0.6,
+    altitude(p.z - back * dz) + 13 + wide * 6 + p.y * 0.6,
     p.z - back * dz,
   );
   camera.lookAt(
     p.x + (10 - wide * 14) * dx,
-    1 + p.y * 0.4,
+    altitude(p.z + 10 * dz) + 1 + p.y * 0.4,
     p.z + (10 - wide * 14) * dz,
   );
   el("clock").textContent =
@@ -201,13 +217,23 @@ function draw() {
   notice.style.color = danger ? "#ffcc33" : "white";
   notice.textContent = !running
     ? "HOLD W TO GO"
-    : free
-      ? "OFF TRACK  ·  STEER A / D"
-      : danger
-        ? "BRAKE  ▼  120 KM/H"
-        : ticks < until
-          ? message
-          : "";
+    : race.missed
+      ? "MISSED THE GAP · TRY AGAIN"
+      : adventure && !free && s > gap - 100 && s < gap
+        ? s > gap - 26
+          ? "SPACE · HOP NOW"
+          : "BROKEN BRIDGE · GET READY"
+        : adventure && !free && s > 1440 && s < 1540
+          ? s > 1510
+            ? "HOP NOW · STEER BETWEEN FLAGS"
+            : "SHORTCUT · GET READY"
+          : free
+            ? "OFF TRACK  ·  STEER A / D"
+            : danger
+              ? "BRAKE  ▼  120 KM/H"
+              : ticks < until
+                ? message
+                : "";
 }
 function frame(now: number) {
   const dt = Math.min(0.2, (now - previous) / 1000);

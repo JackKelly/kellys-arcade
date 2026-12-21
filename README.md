@@ -21,3 +21,11 @@ When you add a game, create a new folder in games, add a link in index.html and 
 Run `npm run typecheck`, `npm test` and `npm run build`. The output in dist includes the arcade homepage and a self-contained games/train-racer/index.html. The optional smoke.mjs runs against that build using Linux Chromium.
 
 Select GitHub Actions in Settings → Pages. Push main or run the Arcade workflow manually. No custom domain is required.
+
+## Alpine Adventure
+
+Choose course 02 on the title screen or open [Alpine Adventure](https://jackkelly.github.io/kellys-arcade/games/train-racer/?course=adventure). Records and ghost runs stay separate for each course.
+
+Build speed on the climb. Press Space as the yellow strips on the viaduct reach your locomotive. Missing the jump returns you to gate one while the clock keeps running. After the tunnel, look for the teal flags on the descent. Hop into the marked corridor and steer towards the far end to skip the hairpin.
+
+On the map, the red arrow is your train, the gold dot is the next gate and the cyan dot is your personal best.
