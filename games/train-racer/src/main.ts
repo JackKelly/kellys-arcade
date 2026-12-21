@@ -11,6 +11,7 @@ import {
   effects,
   clearEffects,
   impact,
+  derail,
 } from "./effects";
 import "@fontsource/barlow-condensed/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
@@ -152,7 +153,7 @@ function tick() {
   if (race.free) {
     if (!wasFree) {
       wagons = new Wagons(race, race.derailDelay > 0);
-      if (wagons.crash) impact();
+      if (wagons.crash) derail();
       nextHit = race.ticks + 10;
     }
     wagons?.step(race);

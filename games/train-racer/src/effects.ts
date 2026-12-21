@@ -1,3 +1,4 @@
+import { crashSound } from "./crash";
 import * as T from "three";
 import { cars, scene } from "./world";
 
@@ -51,6 +52,18 @@ class Engine {
       o.start(t);
       o.stop(t + duration);
     }
+  }
+  wreck?: AudioBuffer;
+  derail() {
+    if (!this.wreck) {
+      const data = crashSound(this.ctx.sampleRate);
+      this.wreck = this.ctx.createBuffer(1, data.length, this.ctx.sampleRate);
+      this.wreck.getChannelData(0).set(data);
+    }
+    const source = this.ctx.createBufferSource();
+    source.buffer = this.wreck;
+    source.connect(this.master);
+    source.start();
   }
   whistle() {
     for (const f of [392, 493, 589, 787])
@@ -137,6 +150,9 @@ export function clearEffects() {
     p.life = 0;
   }
   beat = joint = steamTime = scrape = 0;
+}
+export function derail() {
+  if (!muted) engine?.derail();
 }
 export function impact() {
   if (!muted) engine?.clunk();
