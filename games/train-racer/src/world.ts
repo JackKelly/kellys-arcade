@@ -4,7 +4,9 @@ import { config, samples, gates, rail, type Pose } from "./race";
 export const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(57, 1, 0.1, 1100),
   renderer = new T.WebGLRenderer({ antialias: true });
-document.body.append(renderer.domElement);
+// Tunnel filters create a stacking context. Keep the scene below every overlay.
+document.body.prepend(renderer.domElement);
+renderer.domElement.style.pointerEvents = "none";
 onresize = () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -190,7 +192,17 @@ for (let i = 0; i < 65; i++) {
   shape(scene, i % 2 ? 0x567a90 : 0x66879c, x, h / 2 - 3, z, 230, h, 230, cone);
   shape(scene, 0xf5ffff, x, h * 0.83 - 2, z, 80, h * 0.35, 80, cone);
   shape(scene, 0x478659, x, h * 0.09 - 10, z, 225, h * 0.24, 225, ball);
-  shape(scene, 0xffffff, x * 0.65, 55 + rand() * 55, z * 0.65, 65, 9, 23, ball);
+  shape(
+    scene,
+    0xffffff,
+    x * 0.65,
+    Math.max(55 + rand() * 55, altitude(z * 0.65) + 25),
+    z * 0.65,
+    65,
+    9,
+    23,
+    ball,
+  );
 }
 for (let i = 0; i < (adventure ? 3500 : 1500); i++) {
   let x = rand() * (adventure ? 1060 : 620) - 200,

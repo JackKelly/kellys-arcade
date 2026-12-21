@@ -463,6 +463,16 @@
         justify-content: safe center;
       }
     }
+    #pad.on-rails button:is([data-key="KeyA"], [data-key="KeyD"]) {
+      background: #475057cc;
+      border-color: #ffffff42;
+      box-shadow: none;
+      filter: none;
+      transform: none;
+    }
+    #pad.on-rails button:is([data-key="KeyA"], [data-key="KeyD"])::before {
+      border-right-color: #b2bbc0;
+    }
   </style>
   <div id="menu">
     <small>KELLY’S ARCADE &nbsp; / &nbsp; 01</small>

@@ -198,6 +198,7 @@ function tick() {
 }
 function draw() {
   const { p, v, s, free, ticks } = race;
+  el("pad").classList.toggle("on-rails", !free);
   place(cars[0], p);
   for (let i = 1; i < 3; i++) {
     const car = cars[i],
