@@ -55,6 +55,128 @@ function shape(
   return m;
 }
 let seed = 345;
+// Keep the villages clear of the racing line and the shortcut.
+const villages = adventure
+  ? [
+      [28, 42],
+      [126, -509],
+      [540, 300],
+      [315, 325],
+    ]
+  : [
+      [-33, -52],
+      [89, -131],
+      [188, 118],
+    ];
+function villageSite(x: number, z: number) {
+  return villages.some(
+    ([cx, cz]) => Math.abs(x - cx) < 33 && Math.abs(z - cz) < 25,
+  );
+}
+for (const [cx, cz] of villages) {
+  for (let i = 0; i < 6; i++) {
+    const x = cx + ((i % 3) - 1) * 18,
+      z = cz + (i < 3 ? -10 : 10);
+    if (
+      samples.some((p) => Math.hypot(p.x - x, p.z - z) < 17) ||
+      Math.abs(slope(z)) > 0.09
+    )
+      continue;
+    const y = altitude(z),
+      h = 6 + (i % 3) * 1.3;
+    const roof = [0xaf3823, 0x235977, 0x704137][i % 3];
+    shape(scene, 0xffe0a4, x, y + h / 2, z, 11, h, 10);
+    shape(scene, 0x874c32, x, y + h - 1, z, 11.3, 2, 10.3);
+    for (const side of [-1, 1]) {
+      shape(
+        scene,
+        roof,
+        x + side * 3,
+        y + h + 1.4,
+        z,
+        7.6,
+        0.9,
+        12,
+      ).rotation.z = -side * 0.45;
+      for (const k of [-3, 0, 3]) {
+        shape(scene, 0x234254, x + side * 5.55, y + 3, z + k, 0.3, 2, 1.8);
+        shape(scene, 0xffc865, x + k, y + 3, z + side * 5.05, 1.8, 2, 0.25);
+      }
+    }
+    shape(scene, 0x75493a, x + 3, y + h + 2, z + 2, 1.4, 5, 1.4);
+  }
+}
+// A pair of gondolas travels in opposite directions over the line.
+const cableZ = adventure ? -389 : -91;
+const cableHeight = (x: number) => (adventure ? 83 : 36) + x * 0.09;
+const cabins: T.Group[] = [];
+for (const side of [-1, 1]) {
+  const x = side * 85,
+    y = cableHeight(x),
+    z = cableZ + side * 6;
+  shape(scene, ink, x, y / 2, cableZ, 1.5, y, 1.5);
+  shape(scene, ink, x, y, cableZ, 2, 1.5, 16);
+  shape(scene, ink, 0, cableHeight(0), z, 172, 0.28, 0.28).rotation.z =
+    Math.atan(0.09);
+  const cabin = new T.Group();
+  shape(cabin, ink, 0, -2, 0, 0.3, 4, 0.3);
+  shape(cabin, side === 1 ? red : gold, 0, -6, 0, 6, 5, 4.8);
+  shape(cabin, ink, 0, -5.4, 0, 6.1, 2.6, 4.9);
+  shape(cabin, white, 0, -3.6, 0, 6.4, 0.45, 5);
+  for (const k of [-1, 1]) shape(cabin, white, k, -5.4, 0, 0.18, 2.6, 5);
+  scene.add(cabin);
+  cabins.push(cabin);
+}
+const foam: T.Object3D[] = [];
+if (adventure) {
+  for (const side of [-1, 1]) {
+    const x = side * 43;
+    for (let k = -3; k <= 3; k++) {
+      shape(
+        scene,
+        k % 2 ? 0x85ecff : 0x44cdef,
+        x + k * 2,
+        24,
+        -435 + Math.abs(k) * 0.5,
+        2.3,
+        49,
+        4,
+      );
+      shape(scene, 0x76dff4, x + k * 2, 48.12, -453, 2.2, 0.5, 34);
+    }
+    for (let i = 0; i < 15; i++)
+      shape(
+        scene,
+        0xe5ffff,
+        x + rand() * 17 - 8,
+        1,
+        -431 + rand() * 6,
+        6,
+        2 + rand() * 3,
+        6,
+        ball,
+      );
+    for (let i = 0; i < 12; i++) {
+      const drop = new T.Mesh(
+        box,
+        new T.MeshBasicMaterial({ color: 0xeeffff }),
+      );
+      drop.position.set(x + rand() * 12 - 6, 0, -431);
+      drop.scale.set(0.75, 3, 0.5);
+      scene.add(drop);
+      foam.push(drop);
+    }
+  }
+}
+export function animateScenery(seconds: number) {
+  cabins.forEach((c, i) => {
+    const side = i ? 1 : -1,
+      x = side * 80 * Math.sin(seconds * 0.12);
+    c.position.set(x, cableHeight(x), cableZ + side * 6);
+  });
+  foam.forEach((p, i) => (p.position.y = 47 - ((seconds * 24 + i * 13) % 44)));
+}
+
 function rand() {
   return (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
@@ -75,6 +197,7 @@ for (let i = 0; i < (adventure ? 3500 : 1500); i++) {
     z = adventure ? rand() * 1360 - 740 : rand() * 590 - 295;
   if (
     (adventure && (z < -45 || (x > 590 && Math.abs(z) < 250))) ||
+    villageSite(x, z) ||
     samples.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < 144) ||
     (x > 95 && x < 250 && Math.abs(z) < 95)
   )
@@ -123,6 +246,7 @@ if (adventure) {
       z = -690 + rand() * 610;
     if (
       (z < -282 && z > -438 && x < 290) ||
+      villageSite(x, z) ||
       samples.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 380) ||
       (x > 610 && x < 700 && z > -230)
     )

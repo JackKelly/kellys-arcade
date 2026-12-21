@@ -175,6 +175,93 @@
         padding: 6px 20px;
       }
     }
+
+    #actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    #standings,
+    dialog button {
+      background: #123750;
+      color: #fff4d7;
+      font-size: 19px;
+      padding: 10px 15px;
+      box-shadow: none;
+      border: 1px solid #6894a9;
+    }
+    #standings:hover,
+    dialog button:hover {
+      background: #275877;
+    }
+    dialog {
+      width: min(94vw, 500px);
+      max-height: 90vh;
+      color: #fff8e6;
+      background: #0d2b41;
+      border: 1px solid #6494a8;
+      border-radius: 16px;
+      padding: 24px;
+      font-size: 19px;
+    }
+    dialog::backdrop {
+      background: #031425aa;
+    }
+    dialog h2 {
+      margin: 6px 0 14px;
+      font-size: 34px;
+    }
+    dialog label,
+    dialog form {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 10px 0;
+    }
+    dialog input,
+    dialog select {
+      font: inherit;
+      min-width: 0;
+      border: 0;
+      border-radius: 6px;
+      padding: 7px;
+      background: #fdf7eb;
+      color: #0d2b41;
+    }
+    dialog input {
+      flex: 1;
+    }
+    dialog select {
+      width: 64%;
+    }
+    dialog ol {
+      padding: 0;
+      max-height: 27vh;
+      overflow: auto;
+    }
+    dialog li {
+      display: grid;
+      grid-template-columns: 2em 1fr 3em 4em;
+      padding: 7px;
+      border-bottom: 1px solid #34536a;
+    }
+    dialog li div:last-child {
+      text-align: right;
+    }
+    .current {
+      color: #ffd35b;
+      background: #204460;
+    }
+    #done {
+      background: #ffc443;
+      color: #123;
+    }
+    #storage {
+      font-size: 16px;
+      color: #bcdde9;
+    }
   </style>
   <div id="menu">
     <small>KELLY’S ARCADE &nbsp; / &nbsp; 01</small>
@@ -184,8 +271,31 @@
       ><a href="?course=adventure">02 · Alpine Adventure</a>
     </nav>
     <p id="info"></p>
-    <button id="start">RACE &nbsp; GO</button>
+    <div id="actions">
+      <button id="start">RACE</button><button id="standings"></button>
+    </div>
   </div>
+  <dialog id="family" aria-labelledby="boardTitle">
+    <small id="courseName"></small>
+    <h2 id="boardTitle">Family leaderboard</h2>
+    <label>Driver<select id="driver"></select></label>
+    <form id="addDriver">
+      <input
+        id="nickname"
+        aria-label="New nickname"
+        placeholder="New nickname"
+        maxlength="14"
+        required
+        autocomplete="off"
+      /><button>Add driver</button>
+    </form>
+    <ol id="scores"></ol>
+    <label>Race against<select id="opponent"></select></label>
+    <form method="dialog">
+      <div id="storage">Saved in this browser only</div>
+      <button id="done">Done</button>
+    </form>
+  </dialog>
   <div id="hud" hidden>
     <b id="clock"></b><b id="gate"></b><b id="speed"></b>
   </div>

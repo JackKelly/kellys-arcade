@@ -1,4 +1,5 @@
-import { adventure, altitude, medals, recordKey, tunnel, gap } from "./course";
+import { personal, opponent as best, saveLap } from "./family";
+import { adventure, altitude, medals, tunnel, gap } from "./course";
 import { map, updateMap } from "./map";
 import { setEcho } from "./effects";
 import { Object3D } from "three";
@@ -12,8 +13,17 @@ import {
 } from "./effects";
 import "@fontsource/barlow-condensed/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
-import { Race, rail, warning, config, type Pose } from "./race";
-import { scene, camera, renderer, place, cars, title, ghost } from "./world";
+import { Race, rail, warning, config } from "./race";
+import {
+  animateScenery,
+  scene,
+  camera,
+  renderer,
+  place,
+  cars,
+  title,
+  ghost,
+} from "./world";
 import { Wagons, centre } from "./wagons";
 const target = new Object3D();
 let wide = 0;
@@ -28,14 +38,9 @@ let race = new Race(),
   running = false,
   message = "",
   until = 0;
-type Best = { ticks: number; history: Pose[]; splits: number[] };
 document
   .querySelectorAll("nav a")
   [adventure ? 1 : 0].setAttribute("aria-current", "page");
-let best: Best | undefined;
-try {
-  best = JSON.parse(localStorage[recordKey]);
-} catch {}
 function time(t: number) {
   return (t / 60).toFixed(2) + "s";
 }
@@ -49,13 +54,16 @@ function show(result = "") {
   notice.textContent = "";
   el("info").textContent =
     (result ? result + "  •  " : "") +
-    (best ? "Best " + time(best.ticks) + " · " : "") +
+    (personal ? "Best " + time(personal.ticks) + " · " : "") +
     `Gold ${medals[0]}s / Silver ${medals[1]}s / Bronze ${medals[2]}s`;
   el("start").textContent = result ? "RACE AGAIN   ›" : "RACE   ›";
   renderer.domElement.style.filter = "";
   title();
   clearEffects();
 }
+el("family").addEventListener("close", () => {
+  if (!active) show();
+});
 show();
 const keys = new Set<string>();
 function start() {
@@ -77,6 +85,11 @@ el("start").onclick = () => {
   el("start").blur();
 };
 onkeydown = (e) => {
+  if (
+    document.querySelector("dialog[open]") ||
+    (e.target === el("standings") && ["Space", "Enter"].includes(e.code))
+  )
+    return;
   if (e.repeat || (e.target instanceof HTMLAnchorElement && e.code === "Enter"))
     return;
   if (e.code === "KeyM") {
@@ -143,20 +156,20 @@ function tick() {
     until = race.ticks + 55;
     if (race.cp === 5) {
       const t = race.ticks;
-      if (!best || best.ticks > t) {
-        best = { ticks: t, history: race.history, splits: race.splits };
-        try {
-          localStorage[recordKey] = JSON.stringify(best);
-        } catch {}
-      }
+      const improved = saveLap({
+        ticks: t,
+        history: race.history,
+        splits: race.splits,
+      });
       show(
-        (t <= medals[0] * 60
-          ? "GOLD"
-          : t <= medals[1] * 60
-            ? "SILVER"
-            : t <= medals[2] * 60
-              ? "BRONZE"
-              : "FINISH") +
+        (improved ? "NEW BEST · " : "") +
+          (t <= medals[0] * 60
+            ? "GOLD"
+            : t <= medals[1] * 60
+              ? "SILVER"
+              : t <= medals[2] * 60
+                ? "BRONZE"
+                : "FINISH") +
           "   " +
           time(t),
       );
@@ -252,6 +265,7 @@ function frame(now: number) {
     active && !race.free,
     level === "urgent" ? 2 : level === "danger" || braking ? 1 : 0,
   );
+  animateScenery(now / 1000);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }

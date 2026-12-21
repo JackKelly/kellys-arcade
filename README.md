@@ -29,3 +29,9 @@ Choose course 02 on the title screen or open [Alpine Adventure](https://jackkell
 Build speed on the climb. Press Space as the yellow strips on the viaduct reach your locomotive. Missing the jump returns you to gate one while the clock keeps running. After the tunnel, look for the teal flags on the descent. Hop into the marked corridor and steer towards the far end to skip the hairpin.
 
 On the map, the red arrow is your train, the gold dot is the next gate and the cyan dot is your personal best.
+
+## Family races
+
+Open **Family leaderboard** on the title screen. Enter a nickname and choose **Add driver**. Finish a lap to save the time, splits and ghost. Switch drivers, select the previous racer under **Race against**, then choose **Done**. The clock and checkpoint splits now compare your run with the selected ghost. Your own best is tracked separately.
+
+Drivers are shared across courses. Each course has its own rankings and ghosts. Old solo laps belong to Player 1. Use the same browser profile, device and site address for family races. No scores or nicknames are uploaded. Clearing site data removes the local records.
