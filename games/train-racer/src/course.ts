@@ -1,8 +1,43 @@
 export const adventure =
   typeof location !== "undefined" &&
   new URLSearchParams(location.search).get("course") === "adventure";
-export const recordKey = adventure ? "alpineAdventure1" : "alpine1";
-export const medals = adventure ? [75, 90, 110] : [30, 36, 45];
+export const peckham =
+  typeof location !== "undefined" &&
+  new URLSearchParams(location.search).get("course") === "peckham";
+export const courseName = peckham
+  ? "Peckham Loop"
+  : adventure
+    ? "Alpine Adventure"
+    : "Alpine Express";
+// West is up. The Victoria line swings south at Denmark Hill before a fictional return via the Rye.
+export const londonPoints = [
+  [0, 0],
+  [0, -110],
+  [18, -235],
+  [8, -350],
+  [-70, -450],
+  [-200, -495],
+  [-295, -425],
+  [-290, -310],
+  [-180, -215],
+  [-150, -130],
+  [-222, -25],
+  [-255, 110],
+  [-178, 230],
+  [-52, 225],
+  [15, 138],
+  [0, 75],
+];
+export const recordKey = peckham
+  ? "peckham1"
+  : adventure
+    ? "alpineAdventure1"
+    : "alpine1";
+export const medals = peckham
+  ? [42, 52, 65]
+  : adventure
+    ? [75, 90, 110]
+    : [30, 36, 45];
 export const points = [
   [0, 0],
   [0, -180],

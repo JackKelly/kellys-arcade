@@ -1,4 +1,4 @@
-import { adventure, points, gap, slope } from "./course";
+import { peckham, londonPoints, adventure, points, gap, slope } from "./course";
 import { CatmullRomCurve3, Vector3 } from "three";
 export const config = {
   paint: 0xe32d20,
@@ -15,24 +15,26 @@ export const config = {
   dt: 1 / 60,
 };
 export const route = new CatmullRomCurve3(
-  (adventure
-    ? points
-    : [
-        [0, 0],
-        [0, -100],
-        [35, -170],
-        [135, -210],
-        [220, -170],
-        [220, -95],
-        [132, -60],
-        [112, -20],
-        [155, 24],
-        [244, 60],
-        [255, 135],
-        [170, 190],
-        [45, 164],
-        [0, 100],
-      ]
+  (peckham
+    ? londonPoints
+    : adventure
+      ? points
+      : [
+          [0, 0],
+          [0, -100],
+          [35, -170],
+          [135, -210],
+          [220, -170],
+          [220, -95],
+          [132, -60],
+          [112, -20],
+          [155, 24],
+          [244, 60],
+          [255, 135],
+          [170, 190],
+          [45, 164],
+          [0, 100],
+        ]
   ).map(([x, z]) => new Vector3(x, 0, z)),
   true,
 );
@@ -57,7 +59,34 @@ const marks = adventure
   : [0.19, 0.375, 0.65, 0.86, 1].map((f) => length * f);
 export const gates = marks.map(rail);
 export type Pose = ReturnType<typeof rail>;
+// The second pair of rails shares progress and checkpoints with the main line.
+export function expressPose(s: number, amount = 1) {
+  const p = rail(s);
+  const u = Math.max(0, Math.min(1, (280 - s) / 65));
+  const d = 8 * amount * u * u * (3 - 2 * u);
+  p.x += d * Math.cos(p.a);
+  p.z += d * Math.sin(p.a);
+  p.a -= Math.atan((8 * amount * 6 * u * (1 - u)) / 65);
+  return p;
+}
 export class Race {
+  express = false;
+  switching = false;
+  get canSwitch() {
+    return (
+      peckham &&
+      !this.free &&
+      !this.settling &&
+      !this.cool &&
+      this.v > 15 &&
+      this.s >= 45 &&
+      this.s <= 150
+    );
+  }
+  track(s: number) {
+    return this.express ? expressPose(s) : rail(s);
+  }
+
   p = rail(0);
   s = 0;
   v = 0;
@@ -77,6 +106,7 @@ export class Race {
   splits: number[] = [];
   history: Pose[] = [];
   respawn() {
+    this.express = this.switching = false;
     this.s = this.cp ? marks[this.cp - 1] : 0;
     this.p = rail(this.s);
     this.free = false;
@@ -96,12 +126,19 @@ export class Race {
         c.speed,
         this.v +
           h *
-            (throttle * (throttle < 0 ? c.brake : c.thrust) -
-              this.v * (this.free ? 0.28 : 0.034) -
+            (throttle *
+              (this.express && throttle > 0 && !this.free
+                ? 28
+                : throttle < 0
+                  ? c.brake
+                  : c.thrust) -
+              this.v * (this.free && !this.switching ? 0.28 : 0.034) -
               24 * slope(this.p.z) * Math.cos(this.p.a)),
       ),
     );
     if (!this.free && !this.settling && (hop || this.v > limit(this.s))) {
+      this.switching =
+        hop && this.canSwitch && steer === (this.express ? -1 : 1);
       this.free = true;
       if (!hop) this.v *= config.crashRetention;
       this.derailDelay = hop ? 0 : c.crashDelay;
@@ -114,11 +151,28 @@ export class Race {
         this.v = Math.min(this.v, limit(this.s) - 3, limit(this.s + 5) - 3);
       }
       this.s += this.v * h;
-      this.p = rail(this.s);
+      if (this.s >= 298 || this.s < 40) this.express = false;
+      this.p = this.track(this.s);
       const remaining = 1 - this.blend;
       this.p.x += this.offset.x * remaining;
       this.p.z += this.offset.z * remaining;
       this.p.a += this.offset.a * remaining;
+    } else if (this.switching) {
+      // Guide only the locomotive. The coupled coaches follow under physics.
+      this.s += this.v * h;
+      this.vy -= c.gravity * h;
+      const y = Math.max(0, this.p.y + this.vy * h);
+      const t = Math.min(1, (c.jump - this.vy) / (2 * c.jump));
+      const u = t * t * (3 - 2 * t);
+      this.p = expressPose(this.s, this.express ? 1 - u : u);
+      this.p.y = y;
+      if (!y) {
+        this.express = !this.express;
+        this.switching = this.free = false;
+        this.vy = 0;
+        this.offset = { x: 0, z: 0, a: 0 };
+        this.settling = c.settleTime;
+      }
     } else {
       const p = this.p;
       p.a += steer * h * (p.y > 0 ? 1 : 1.95);
@@ -130,7 +184,8 @@ export class Race {
       this.derailDelay = Math.max(0, this.derailDelay - h);
       if (!p.y && !this.derailDelay) {
         let best = c.capture,
-          nearest = -1;
+          nearest = -1,
+          onExpress = false;
         for (let i = 0; i < samples.length; i++) {
           const r = samples[i],
             dist = Math.hypot(r.x - p.x, r.z - p.z);
@@ -139,10 +194,21 @@ export class Race {
             nearest = i;
           }
         }
+        if (peckham)
+          for (let i = 40; i < 280; i++) {
+            const r = expressSamples[i],
+              dist = Math.hypot(r.x - p.x, r.z - p.z);
+            if (dist < best) {
+              best = dist;
+              nearest = i;
+              onExpress = true;
+            }
+          }
         if (nearest >= 0) {
-          const track = rail(nearest);
+          const track = onExpress ? expressPose(nearest) : rail(nearest);
           // Crossing the rails catches from either side. Parallel approaches get a wider assist.
           if (best <= 2.5 || Math.cos(track.a - p.a) >= 0.2) {
+            this.express = onExpress;
             this.s = nearest;
             this.free = false;
             // Keep the current pose, then ease the residual distance and shortest yaw onto the moving rail.
@@ -187,6 +253,9 @@ export class Race {
 }
 export const samples = Array.from({ length }, (_, i) => rail(i));
 
+const expressSamples = peckham
+  ? Array.from({ length: 280 }, (_, i) => expressPose(i))
+  : [];
 const limits = samples.map((_, i) => limit(i));
 export function warning(s: number, v: number) {
   if (v <= 0) return "";

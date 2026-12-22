@@ -1,6 +1,14 @@
 import { controls, held, releaseAll, mobile } from "./touch";
 import { personal, opponent as best, saveLap, standings } from "./family";
-import { adventure, altitude, medals, tunnel, gap } from "./course";
+import {
+  courseName,
+  peckham,
+  adventure,
+  altitude,
+  medals,
+  tunnel,
+  gap,
+} from "./course";
 import { map, updateMap } from "./map";
 import { setEcho, wind } from "./effects";
 import { Object3D } from "three";
@@ -15,7 +23,7 @@ import {
 } from "./effects";
 import "@fontsource/barlow-condensed/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
-import { Race, rail, warning, config } from "./race";
+import { Race, warning, config } from "./race";
 import {
   animateScenery,
   scene,
@@ -42,7 +50,11 @@ let race = new Race(),
   until = 0;
 document
   .querySelectorAll("nav a")
-  [adventure ? 1 : 0].setAttribute("aria-current", "page");
+  [peckham ? 2 : adventure ? 1 : 0].setAttribute("aria-current", "page");
+if (peckham) {
+  document.title = "Peckham Loop • Kelly’s Arcade";
+  document.querySelector("h1")!.innerHTML = "PECKHAM<br><span>LOOP</span>";
+}
 function time(t: number) {
   return (t / 60).toFixed(2) + "s";
 }
@@ -87,8 +99,7 @@ function results(ticks: number, prior?: number) {
   const medal =
     ["Gold", "Silver", "Bronze"][medals.findIndex((m) => ticks <= m * 60)] ??
     "Finished";
-  el("resultTitle").textContent =
-    self.name + " · " + (adventure ? "Alpine Adventure" : "Alpine Express");
+  el("resultTitle").textContent = self.name + " · " + courseName;
   el("lapTime").textContent = time(ticks);
   el("award").textContent =
     medal +
@@ -262,13 +273,13 @@ function tick() {
 }
 function draw() {
   const { p, v, s, free, ticks } = race;
-  el("pad").classList.toggle("on-rails", !free);
+  el("pad").classList.toggle("on-rails", !free && !race.canSwitch);
   place(cars[0], p);
   for (let i = 1; i < 3; i++) {
     const car = cars[i],
       body = wagons?.coaches[i - 1];
     car.children[car.children.length - 1].visible = !body;
-    if (!body) place(car, rail(s - 7.4 * i));
+    if (!body) place(car, race.track(s - 7.4 * i));
     else {
       const q = body.quaternion,
         b = body.position;
@@ -276,7 +287,7 @@ function draw() {
       car.position.set(b.x, b.y + altitude(b.z), b.z);
       car.translateY(-centre);
       if (!free) {
-        place(target, rail(s - 7.4 * i));
+        place(target, race.track(s - 7.4 * i));
         car.quaternion.slerp(target.quaternion, race.blend);
         car.position.lerp(target.position, race.blend);
       }
@@ -317,27 +328,35 @@ function draw() {
     ? mobile
       ? "HOLD GO TO START"
       : "HOLD W TO GO"
-    : race.missed
-      ? "MISSED THE GAP · TRY AGAIN"
-      : adventure && !free && s > gap - Math.max(100, v * 1.9) && s < gap
-        ? s > gap - Math.max(12, v * 0.54)
-          ? mobile
-            ? "TAP HOP NOW"
-            : "SPACE · HOP NOW"
-          : "BROKEN BRIDGE · GET READY"
-        : adventure && !free && !danger && s > 1440 && s < 1540
-          ? s > 1510
-            ? "HOP NOW · STEER BETWEEN FLAGS"
-            : "SHORTCUT · GET READY"
-          : free
-            ? mobile
-              ? "OFF TRACK · STEER ◀ ▶"
-              : "OFF TRACK  ·  STEER A / D"
-            : danger
-              ? "BRAKE  ▼  120 KM/H"
-              : ticks < until
-                ? message
-                : "";
+    : race.switching
+      ? "SWITCHING TRACKS"
+      : race.canSwitch && !race.express
+        ? mobile
+          ? "▶ + HOP · EXPRESS"
+          : "D + SPACE · EXPRESS"
+        : race.express && !free && !danger
+          ? "EXPRESS · BOOST"
+          : race.missed
+            ? "MISSED THE GAP · TRY AGAIN"
+            : adventure && !free && s > gap - Math.max(100, v * 1.9) && s < gap
+              ? s > gap - Math.max(12, v * 0.54)
+                ? mobile
+                  ? "TAP HOP NOW"
+                  : "SPACE · HOP NOW"
+                : "BROKEN BRIDGE · GET READY"
+              : adventure && !free && !danger && s > 1440 && s < 1540
+                ? s > 1510
+                  ? "HOP NOW · STEER BETWEEN FLAGS"
+                  : "SHORTCUT · GET READY"
+                : free
+                  ? mobile
+                    ? "OFF TRACK · STEER ◀ ▶"
+                    : "OFF TRACK  ·  STEER A / D"
+                  : danger
+                    ? "BRAKE  ▼  120 KM/H"
+                    : ticks < until
+                      ? message
+                      : "";
 }
 function frame(now: number) {
   const dt = Math.min(0.2, (now - previous) / 1000);

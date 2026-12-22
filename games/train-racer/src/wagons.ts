@@ -6,7 +6,7 @@ import {
   Vec3,
   World,
 } from "cannon-es";
-import { config, rail, type Race } from "./race";
+import { config, type Race } from "./race";
 
 export const centre = 2;
 const up = new Vec3(0, 1, 0);
@@ -29,13 +29,13 @@ export class Wagons {
     this.world.defaultContactMaterial.restitution = 0.1;
     this.world.addBody(floor);
     this.world.addBody(this.loco);
-    const start = rail(r.s);
+    const start = r.track(r.s);
     this.loco.position.set(start.x, centre, start.z);
     this.loco.quaternion.setFromAxisAngle(up, -start.a);
     const speed = r.v;
     let previous = this.loco;
     for (const i of [1, 2]) {
-      const p = rail(r.s - i * 7.4);
+      const p = r.track(r.s - i * 7.4);
       const body = new Body({
         mass: 12,
         shape: new Box(new Vec3(1.52, centre, 2.78)),

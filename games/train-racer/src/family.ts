@@ -1,4 +1,4 @@
-import { medals, recordKey, adventure } from "./course";
+import { medals, recordKey, courseName } from "./course";
 import type { Pose } from "./race";
 type Lap = { ticks: number; history: Pose[]; splits: number[] };
 const dialog = document.querySelector<HTMLDialogElement>("#family")!;
@@ -94,9 +94,7 @@ function choose(name: string) {
   opponent = lap(rival || driver);
   refresh();
 }
-document.querySelector("#courseName")!.textContent = adventure
-  ? "Alpine Adventure"
-  : "Alpine Express";
+document.querySelector("#courseName")!.textContent = courseName;
 drivers.onchange = () => choose(drivers.value);
 ghostSelect.onchange = () => {
   rival = ghostSelect.value;

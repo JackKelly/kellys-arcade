@@ -1,16 +1,16 @@
 import { samples, gates, type Pose } from "./race";
-import { adventure, gap } from "./course";
+import { peckham, adventure, gap } from "./course";
 export const map = document.createElement("canvas");
 map.id = "map";
 map.width = 260;
 map.height = 310;
 document.body.append(map);
 const ctx = map.getContext("2d")!;
-const scale = adventure ? 0.23 : 0.66;
+const scale = peckham ? 0.36 : adventure ? 0.23 : 0.66;
 function xy(p: Pose): [number, number] {
   return [
-    130 + (p.x - (adventure ? 325 : 128)) * scale,
-    155 + (p.z + (adventure ? 58 : 10)) * scale,
+    130 + (p.x - (peckham ? -140 : adventure ? 325 : 128)) * scale,
+    155 + (p.z + (peckham ? 130 : adventure ? 58 : 10)) * scale,
   ];
 }
 const line = new Path2D();

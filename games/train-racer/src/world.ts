@@ -1,6 +1,14 @@
-import { adventure, altitude, bank, slope, gap, tunnel } from "./course";
+import {
+  peckham,
+  adventure,
+  altitude,
+  bank,
+  slope,
+  gap,
+  tunnel,
+} from "./course";
 import * as T from "three";
-import { config, samples, gates, rail, type Pose } from "./race";
+import { config, expressPose, samples, gates, rail, type Pose } from "./race";
 export const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(57, 1, 0.1, 1100),
   renderer = new T.WebGLRenderer({ antialias: true });
@@ -75,60 +83,62 @@ function villageSite(x: number, z: number) {
     ([cx, cz]) => Math.abs(x - cx) < 33 && Math.abs(z - cz) < 25,
   );
 }
-for (const [cx, cz] of villages) {
-  for (let i = 0; i < 6; i++) {
-    const x = cx + ((i % 3) - 1) * 18,
-      z = cz + (i < 3 ? -10 : 10);
-    if (
-      samples.some((p) => Math.hypot(p.x - x, p.z - z) < 17) ||
-      Math.abs(slope(z)) > 0.09
-    )
-      continue;
-    const y = altitude(z),
-      h = 6 + (i % 3) * 1.3;
-    const roof = [0xaf3823, 0x235977, 0x704137][i % 3];
-    shape(scene, 0xffe0a4, x, y + h / 2, z, 11, h, 10);
-    shape(scene, 0x874c32, x, y + h - 1, z, 11.3, 2, 10.3);
-    for (const side of [-1, 1]) {
-      shape(
-        scene,
-        roof,
-        x + side * 3,
-        y + h + 1.4,
-        z,
-        7.6,
-        0.9,
-        12,
-      ).rotation.z = -side * 0.45;
-      for (const k of [-3, 0, 3]) {
-        shape(scene, 0x234254, x + side * 5.55, y + 3, z + k, 0.3, 2, 1.8);
-        shape(scene, 0xffc865, x + k, y + 3, z + side * 5.05, 1.8, 2, 0.25);
+if (!peckham)
+  for (const [cx, cz] of villages) {
+    for (let i = 0; i < 6; i++) {
+      const x = cx + ((i % 3) - 1) * 18,
+        z = cz + (i < 3 ? -10 : 10);
+      if (
+        samples.some((p) => Math.hypot(p.x - x, p.z - z) < 17) ||
+        Math.abs(slope(z)) > 0.09
+      )
+        continue;
+      const y = altitude(z),
+        h = 6 + (i % 3) * 1.3;
+      const roof = [0xaf3823, 0x235977, 0x704137][i % 3];
+      shape(scene, 0xffe0a4, x, y + h / 2, z, 11, h, 10);
+      shape(scene, 0x874c32, x, y + h - 1, z, 11.3, 2, 10.3);
+      for (const side of [-1, 1]) {
+        shape(
+          scene,
+          roof,
+          x + side * 3,
+          y + h + 1.4,
+          z,
+          7.6,
+          0.9,
+          12,
+        ).rotation.z = -side * 0.45;
+        for (const k of [-3, 0, 3]) {
+          shape(scene, 0x234254, x + side * 5.55, y + 3, z + k, 0.3, 2, 1.8);
+          shape(scene, 0xffc865, x + k, y + 3, z + side * 5.05, 1.8, 2, 0.25);
+        }
       }
+      shape(scene, 0x75493a, x + 3, y + h + 2, z + 2, 1.4, 5, 1.4);
     }
-    shape(scene, 0x75493a, x + 3, y + h + 2, z + 2, 1.4, 5, 1.4);
   }
-}
 // A pair of gondolas travels in opposite directions over the line.
 const cableZ = adventure ? -389 : -91;
 const cableHeight = (x: number) => (adventure ? 83 : 36) + x * 0.09;
 const cabins: T.Group[] = [];
-for (const side of [-1, 1]) {
-  const x = side * 85,
-    y = cableHeight(x),
-    z = cableZ + side * 6;
-  shape(scene, ink, x, y / 2, cableZ, 1.5, y, 1.5);
-  shape(scene, ink, x, y, cableZ, 2, 1.5, 16);
-  shape(scene, ink, 0, cableHeight(0), z, 172, 0.28, 0.28).rotation.z =
-    Math.atan(0.09);
-  const cabin = new T.Group();
-  shape(cabin, ink, 0, -2, 0, 0.3, 4, 0.3);
-  shape(cabin, side === 1 ? red : gold, 0, -6, 0, 6, 5, 4.8);
-  shape(cabin, ink, 0, -5.4, 0, 6.1, 2.6, 4.9);
-  shape(cabin, white, 0, -3.6, 0, 6.4, 0.45, 5);
-  for (const k of [-1, 1]) shape(cabin, white, k, -5.4, 0, 0.18, 2.6, 5);
-  scene.add(cabin);
-  cabins.push(cabin);
-}
+if (!peckham)
+  for (const side of [-1, 1]) {
+    const x = side * 85,
+      y = cableHeight(x),
+      z = cableZ + side * 6;
+    shape(scene, ink, x, y / 2, cableZ, 1.5, y, 1.5);
+    shape(scene, ink, x, y, cableZ, 2, 1.5, 16);
+    shape(scene, ink, 0, cableHeight(0), z, 172, 0.28, 0.28).rotation.z =
+      Math.atan(0.09);
+    const cabin = new T.Group();
+    shape(cabin, ink, 0, -2, 0, 0.3, 4, 0.3);
+    shape(cabin, side === 1 ? red : gold, 0, -6, 0, 6, 5, 4.8);
+    shape(cabin, ink, 0, -5.4, 0, 6.1, 2.6, 4.9);
+    shape(cabin, white, 0, -3.6, 0, 6.4, 0.45, 5);
+    for (const k of [-1, 1]) shape(cabin, white, k, -5.4, 0, 0.18, 2.6, 5);
+    scene.add(cabin);
+    cabins.push(cabin);
+  }
 const foam: T.Object3D[] = [];
 if (adventure) {
   for (const side of [-1, 1]) {
@@ -182,128 +192,142 @@ export function animateScenery(seconds: number) {
 function rand() {
   return (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
-shape(scene, 0x8fc856, 100, -1, 0, 2400, 2, 2400);
-for (let i = 0; i < 65; i++) {
-  const a = i * 2.4,
-    r = (adventure ? 860 : 350) + rand() * 160,
-    x = (adventure ? 320 : 110) + r * Math.cos(a),
-    z = r * Math.sin(a),
-    h = 85 + rand() * 210;
-  shape(scene, i % 2 ? 0x567a90 : 0x66879c, x, h / 2 - 3, z, 230, h, 230, cone);
-  shape(scene, 0xf5ffff, x, h * 0.83 - 2, z, 80, h * 0.35, 80, cone);
-  shape(scene, 0x478659, x, h * 0.09 - 10, z, 225, h * 0.24, 225, ball);
-  shape(
-    scene,
-    0xffffff,
-    x * 0.65,
-    Math.max(55 + rand() * 55, altitude(z * 0.65) + 25),
-    z * 0.65,
-    65,
-    9,
-    23,
-    ball,
-  );
-}
-for (let i = 0; i < (adventure ? 3500 : 1500); i++) {
-  let x = rand() * (adventure ? 1060 : 620) - 200,
-    z = adventure ? rand() * 1360 - 740 : rand() * 590 - 295;
-  if (
-    (adventure && (z < -45 || (x > 590 && Math.abs(z) < 250))) ||
-    villageSite(x, z) ||
-    samples.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < 144) ||
-    (x > 95 && x < 250 && Math.abs(z) < 95)
-  )
-    continue;
-  const h = 3 + rand() * 14;
-  shape(scene, 0x704434, x, h * 0.16, z, 0.6, h * 0.32, 0.6);
-  shape(scene, 0x106150, x, h * 0.46, z, h * 0.54, h * 0.68, h * 0.54, cone);
-  shape(
-    scene,
-    i % 2 ? 0x219060 : 0x287860,
-    x,
-    h * 0.75,
-    z,
-    h * 0.42,
-    h * 0.62,
-    h * 0.42,
-    cone,
-  );
-  shape(scene, 0x739d48, x, 0.01, z, h * 0.7, 0.04, h * 0.45, round);
-}
-if (adventure) {
-  // Raised mountain shelf cut by the lake.
-  for (let z = -840; z < -45; z += 2) {
-    const h = altitude(z);
-    if (z < -282 && z > -438) {
-      shape(scene, 0x13b8c9, 0, 0.15, z, 570, 0.3, 2.1);
-      for (const side of [-1, 1])
-        shape(scene, 0x537875, side * 650, h / 2, z, 730, h, 2.1);
-    } else {
-      shape(scene, 0x78b65a, 250, h - 0.18, z, 1900, 0.32, 2.18).rotation.x =
-        Math.atan(slope(z));
-      if (z === -282 || z === -438)
-        shape(scene, 0x526778, 0, h / 2 - 0.1, z, 570, h - 0.2, 2);
-    }
+// Load only the selected landscape.
+if (peckham) london();
+else {
+  shape(scene, 0x8fc856, 100, -1, 0, 2400, 2, 2400);
+  for (let i = 0; i < 65; i++) {
+    const a = i * 2.4,
+      r = (adventure ? 860 : 350) + rand() * 160,
+      x = (adventure ? 320 : 110) + r * Math.cos(a),
+      z = r * Math.sin(a),
+      h = 85 + rand() * 210;
+    shape(
+      scene,
+      i % 2 ? 0x567a90 : 0x66879c,
+      x,
+      h / 2 - 3,
+      z,
+      230,
+      h,
+      230,
+      cone,
+    );
+    shape(scene, 0xf5ffff, x, h * 0.83 - 2, z, 80, h * 0.35, 80, cone);
+    shape(scene, 0x478659, x, h * 0.09 - 10, z, 225, h * 0.24, 225, ball);
+    shape(
+      scene,
+      0xffffff,
+      x * 0.65,
+      Math.max(55 + rand() * 55, altitude(z * 0.65) + 25),
+      z * 0.65,
+      65,
+      9,
+      23,
+      ball,
+    );
   }
-  for (let i = 0; i < 34; i++) {
-    const x = (i % 2 ? 1 : -1) * (110 + rand() * 170),
-      z = -505 - rand() * 62,
-      h = 50 + rand() * 108;
-    if (x > 0) continue;
-    shape(scene, 0x526579, x, 47 + h / 2, z, 105, h, 105, cone);
-    shape(scene, 0xf8fcff, x, 47 + h * 0.85, z, 32, h * 0.31, 32, cone);
-  }
-  for (let i = 0; i < 700; i++) {
-    const x = rand() * 1020 - 180,
-      z = -690 + rand() * 610;
+  for (let i = 0; i < (adventure ? 3500 : 1500); i++) {
+    let x = rand() * (adventure ? 1060 : 620) - 200,
+      z = adventure ? rand() * 1360 - 740 : rand() * 590 - 295;
     if (
-      (z < -282 && z > -438 && x < 290) ||
+      (adventure && (z < -45 || (x > 590 && Math.abs(z) < 250))) ||
       villageSite(x, z) ||
-      samples.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 380) ||
-      (x > 610 && x < 700 && z > -230)
+      samples.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < 144) ||
+      (x > 95 && x < 250 && Math.abs(z) < 95)
     )
       continue;
-    const y = altitude(z),
-      h = rand() * 12 + 6;
+    const h = 3 + rand() * 14;
+    shape(scene, 0x704434, x, h * 0.16, z, 0.6, h * 0.32, 0.6);
+    shape(scene, 0x106150, x, h * 0.46, z, h * 0.54, h * 0.68, h * 0.54, cone);
     shape(
       scene,
-      0x174d43,
+      i % 2 ? 0x219060 : 0x287860,
       x,
-      y + h * 0.35,
+      h * 0.75,
       z,
+      h * 0.42,
       h * 0.62,
-      h * 0.84,
-      h * 0.62,
+      h * 0.42,
       cone,
     );
-    shape(
-      scene,
-      0x337957,
-      x,
-      y + h * 0.72,
-      z,
-      h * 0.47,
-      h * 0.69,
-      h * 0.47,
-      cone,
-    );
+    shape(scene, 0x739d48, x, 0.01, z, h * 0.7, 0.04, h * 0.45, round);
   }
-  for (let i = 0; i < 120; i++) {
-    const x = rand() * 540 - 270,
-      z = -290 - rand() * 140;
-    shape(scene, 0x7ce4e9, x, 0.34, z, rand() * 13, 0.06, 0.45);
-  }
-  for (let i = 0; i < 17; i++) {
-    const h = 40 + rand() * 56;
-    shape(scene, 0x596a79, 240 + i * 10, 65 + h / 2, -591, 60, h, 76, cone);
-  }
-  // Mark the downhill shortcut with pairs of turquoise flags.
-  for (let z = -170; z < 160; z += 12)
-    for (const side of [-1, 1]) {
-      const x = 655 + side * 9;
-      shape(scene, ink, x, altitude(z) + 1.5, z, 0.15, 3, 0.15);
-      shape(scene, 0x00ffe5, x, altitude(z) + 3, z, 2, 0.95, 0.2);
+  if (adventure) {
+    // Raised mountain shelf cut by the lake.
+    for (let z = -840; z < -45; z += 2) {
+      const h = altitude(z);
+      if (z < -282 && z > -438) {
+        shape(scene, 0x13b8c9, 0, 0.15, z, 570, 0.3, 2.1);
+        for (const side of [-1, 1])
+          shape(scene, 0x537875, side * 650, h / 2, z, 730, h, 2.1);
+      } else {
+        shape(scene, 0x78b65a, 250, h - 0.18, z, 1900, 0.32, 2.18).rotation.x =
+          Math.atan(slope(z));
+        if (z === -282 || z === -438)
+          shape(scene, 0x526778, 0, h / 2 - 0.1, z, 570, h - 0.2, 2);
+      }
     }
+    for (let i = 0; i < 34; i++) {
+      const x = (i % 2 ? 1 : -1) * (110 + rand() * 170),
+        z = -505 - rand() * 62,
+        h = 50 + rand() * 108;
+      if (x > 0) continue;
+      shape(scene, 0x526579, x, 47 + h / 2, z, 105, h, 105, cone);
+      shape(scene, 0xf8fcff, x, 47 + h * 0.85, z, 32, h * 0.31, 32, cone);
+    }
+    for (let i = 0; i < 700; i++) {
+      const x = rand() * 1020 - 180,
+        z = -690 + rand() * 610;
+      if (
+        (z < -282 && z > -438 && x < 290) ||
+        villageSite(x, z) ||
+        samples.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 380) ||
+        (x > 610 && x < 700 && z > -230)
+      )
+        continue;
+      const y = altitude(z),
+        h = rand() * 12 + 6;
+      shape(
+        scene,
+        0x174d43,
+        x,
+        y + h * 0.35,
+        z,
+        h * 0.62,
+        h * 0.84,
+        h * 0.62,
+        cone,
+      );
+      shape(
+        scene,
+        0x337957,
+        x,
+        y + h * 0.72,
+        z,
+        h * 0.47,
+        h * 0.69,
+        h * 0.47,
+        cone,
+      );
+    }
+    for (let i = 0; i < 120; i++) {
+      const x = rand() * 540 - 270,
+        z = -290 - rand() * 140;
+      shape(scene, 0x7ce4e9, x, 0.34, z, rand() * 13, 0.06, 0.45);
+    }
+    for (let i = 0; i < 17; i++) {
+      const h = 40 + rand() * 56;
+      shape(scene, 0x596a79, 240 + i * 10, 65 + h / 2, -591, 60, h, 76, cone);
+    }
+    // Mark the downhill shortcut with pairs of turquoise flags.
+    for (let z = -170; z < 160; z += 12)
+      for (const side of [-1, 1]) {
+        const x = 655 + side * 9;
+        shape(scene, ink, x, altitude(z) + 1.5, z, 0.15, 3, 0.15);
+        shape(scene, 0x00ffe5, x, altitude(z) + 3, z, 2, 0.95, 0.2);
+      }
+  }
 }
 samples.forEach(({ x, z, a }, i) => {
   const h = altitude(z),
@@ -332,6 +356,31 @@ samples.forEach(({ x, z, a }, i) => {
     );
     m.rotation.set(pitch, -a, -roll, "YXZ");
   };
+  if (peckham) {
+    if (i >= 40 && i < 280) {
+      const q = expressPose(i);
+      shape(scene, 0x48535e, q.x, -1.05, q.z, 7, 2, 1.3, box, q.a);
+      shape(scene, 0x544039, q.x, 0.11, q.z, 3.4, 0.14, 0.42, box, q.a);
+      for (const k of [-1, 1])
+        shape(
+          scene,
+          0x51ffdb,
+          q.x + k * Math.cos(q.a),
+          0.22,
+          q.z + k * Math.sin(q.a),
+          0.2,
+          0.2,
+          1.25,
+          box,
+          q.a,
+        );
+    }
+    part(0x884439, 0, -1, 11, 2, 1.25);
+    if (i % 12 === 0) part(0x934c39, 0, -5, 10, 8, 3);
+    for (const side of [-1, 1])
+      if (side < 0 || i < 40 || i > 280)
+        part(0x42525b, side * 5, -0.08, 0.4, 0.7, 1.2);
+  }
   if (adventure && i >= 282 && i < 438) {
     part(0x435269, 0, -0.95, 8, 1.85, 1.1);
     if (i % 18 === 0) shape(scene, 0xa49d90, x, h / 2 - 1, z, 5, h, 4);
@@ -350,7 +399,8 @@ samples.forEach(({ x, z, a }, i) => {
   part(0x684539, 0, 0.115, 3.4, 0.14, 0.42);
   for (const k of [-1, 1]) {
     part(0xb3c0c6, k, 0.21, 0.16, 0.19, 1.12);
-    if (i % 10 === 0) part(0xf9dc63, k * 4, 0.48, 0.16, 1, 0.16);
+    if (i % 10 === 0 && !(peckham && k > 0 && i >= 40 && i <= 280))
+      part(0xf9dc63, k * 4, 0.48, 0.16, 1, 0.16);
   }
 });
 gates.forEach(({ x, z, a }, i) => {
@@ -473,7 +523,167 @@ export function place(o: T.Object3D, p: Pose) {
   o.rotation.set(Math.atan(slope(p.z) * Math.cos(p.a)), -p.a, -roll, "YXZ");
 }
 export function title() {
+  if (peckham) {
+    cars.forEach((o, i) => place(o, rail(2 - i * 7.4)));
+    camera.position.set(-2, 3.4, -13);
+    camera.lookAt(-3, 2, 0);
+    return;
+  }
   cars.forEach((o, i) => place(o, rail(22 - i * 7.4)));
   camera.position.set(10, 4.5, -30);
   camera.lookAt(0, 2, -16);
+}
+
+// Peckham Rye sits above street level. Keep the race surface at zero.
+function london() {
+  const block = shape.bind(null, scene);
+  scene.background = new T.Color(0xffd9ac);
+  scene.fog = new T.FogExp2(0xffdfbb, 0.0038);
+  block(0x82966b, -120, -9, 0, 2200, 2, 2200);
+  function board(label: string, x: number, y: number, z: number, a = 0) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 768;
+    canvas.height = 132;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#102d46";
+    ctx.fillRect(0, 0, 768, 132);
+    ctx.fillStyle = "#ffad35";
+    ctx.fillRect(0, 118, 768, 14);
+    ctx.fillStyle = "white";
+    ctx.font = "bold 78px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(label, 384, 88, 720);
+    const map = new T.CanvasTexture(canvas);
+    map.colorSpace = T.SRGBColorSpace;
+    const sign = new T.Mesh(
+      new T.PlaneGeometry(14, 2.4),
+      new T.MeshBasicMaterial({ map }),
+    );
+    sign.rotation.y = -a;
+    sign.position.set(x, y, z);
+    scene.add(sign);
+  }
+  for (const [s, name] of [
+    [0, "Peckham Rye"],
+    [318, "Denmark Hill"],
+  ] as const) {
+    const { x, z, a } = rail(s);
+    function local(side: number, f: number) {
+      return {
+        x: x + side * Math.cos(a) + f * Math.sin(a),
+        z: z + side * Math.sin(a) - f * Math.cos(a),
+      };
+    }
+    for (const side of [-1, 1]) {
+      const p = local(side * 6, 0);
+      block(0x978c83, p.x, 0, p.z, 6, 1, 68, box, a);
+      block(
+        gold,
+        p.x - side * 2.65 * Math.cos(a),
+        0.52,
+        p.z - side * 2.65 * Math.sin(a),
+        0.23,
+        0.06,
+        68,
+        box,
+        a,
+      );
+      block(0x206468, p.x, 5.6, p.z, 6, 0.45, 60, box, a);
+      for (let i = -30; i <= 30; i += 6) {
+        const q = local(side * 7, i);
+        block(0x144953, q.x, 2.8, q.z, 0.32, 5.6, 0.32, box, a);
+        block(white, q.x, 5.25, q.z, 0.45, 0.25, 5, box, a);
+      }
+    }
+    const q = local(0, 24);
+    board(name, q.x, 6.4, q.z, a);
+  }
+  board("Victoria  ↑", -12, 4, -104);
+  for (const side of [-1, 1])
+    block(ink, -12 + side * 6, -2, -104, 0.4, 12, 0.4);
+  // Rye Lane buses, terraced streets and the open common.
+  for (let z = -600; z < 340; z += 64) {
+    block(0x63636a, -120, -7.95, z, 1100, 0.1, 13);
+    for (let x = -565; x < 345; x += 40)
+      block(white, x, -7.88, z, 6, 0.03, 0.23);
+    for (let x = -450; x < 280; x += 140) {
+      block(red, x, -5, z + 3, 14, 6, 4);
+      for (const y of [-5.9, -3]) block(ink, x, y, z + 3, 14.1, 1.5, 4.1);
+      block(white, x, -1.95, z + 3, 14, 0.14, 4);
+      for (const k of [-4, 4])
+        block(ink, x + k, -7.3, z + 3, 1.8, 1.8, 4.25, ball);
+    }
+  }
+  const near = samples.filter((_, i) => i % 6 === 0);
+  for (let x = -486; x < 265; x += 54) {
+    block(0x63636a, x - 27, -7.96, -120, 10, 0.1, 1000);
+    for (let z = -568; z < 320; z += 64) {
+      const park = x <= -162 && z > 0 && z < 250;
+      const clear = near.every(
+        (p) => (p.x - x) ** 2 + (p.z - z) ** 2 > 38 ** 2,
+      );
+      if (!clear || park) {
+        for (let i = 0; i < 9; i++) {
+          const tx = x + rand() * 40 - 20,
+            tz = z + rand() * 39 - 20;
+          if (near.some((p) => (p.x - tx) ** 2 + (p.z - tz) ** 2 < 15 ** 2))
+            continue;
+          block(0x634338, tx, -4, tz, 1, 8, 1);
+          block(
+            rand() < 0.5 ? 0x419568 : 0x91b542,
+            tx,
+            rand() * 4,
+            tz,
+            8,
+            10,
+            8,
+            ball,
+          );
+        }
+        continue;
+      }
+      if (x === 54 && z === 8) continue;
+      const tall = rand() < 0.13;
+      const h = tall ? 24 + rand() * 22 : 9 + rand() * 5;
+      const brick = [0xb16449, 0xcc905d, 0xe9bb87, 0x9e5145][
+        Math.floor(rand() * 4)
+      ];
+      for (const side of [-1, 1]) {
+        const cz = z + side * 12;
+        block(brick, x, h / 2 - 8, cz, 41, h, 14);
+        block(0x414052, x, h - 7, cz, 42, 2, 15);
+        for (let j = -16; j <= 16; j += 8) {
+          block(brick, x + j, h - 5, cz, 1.6, 3, 2);
+          for (let y = -5; y < h - 8; y += 4)
+            block(
+              rand() < 0.18 ? 0xffdf93 : 0x364657,
+              x + j,
+              y,
+              cz + side * 7,
+              4,
+              2.1,
+              0.28,
+            );
+        }
+      }
+    }
+  }
+  // Peckham Library's green cantilever, orange rooftop pod and splayed stilts.
+  block(0x218f83, 65, 4, 4, 14, 24, 26);
+  block(0x31b6a3, 50, 14, 4, 42, 10, 28);
+  block(0x164455, 50, 15, 4, 42.2, 4, 28.2);
+  block(0xff6923, 48, 19, 4, 18, 9, 12, ball);
+  for (const z of [-6, 1, 10])
+    block(ink, 38, 0.6, z, 1, 18, 1).rotation.z = z === 1 ? 0.3 : -0.3;
+  board("L I B R A R Y", 46, 15, 18.2);
+  // Glass spire across the rooftops and Battersea's four fluted chimneys.
+  block(0x81b3c4, 246, 72, -161, 51, 160, 51, new T.ConeGeometry(0.5, 1, 4));
+  block(0x994433, -74, 14, -607, 96, 44, 58);
+  for (const x of [-113, -35]) {
+    block(0xbf6040, x, 17, -607, 20, 50, 66);
+    for (const z of [-631, -583]) {
+      block(0xf6e7c8, x, 63, z, 9, 47, 9, round);
+      block(white, x, 86, z, 10, 2, 10, round);
+    }
+  }
 }
