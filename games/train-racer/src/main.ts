@@ -26,6 +26,9 @@ import "@fontsource/barlow-condensed/latin-700.css";
 import { Race, warning, config } from "./race";
 import {
   animateScenery,
+  obstacles,
+  resetScenery,
+  stepScenery,
   scene,
   camera,
   renderer,
@@ -78,6 +81,7 @@ function show() {
   hud.hidden = true;
   notice.textContent = "";
   el("info").textContent =
+    "Pass all 4 stations in order · No stops needed · " +
     (personal ? "Best " + time(personal.ticks) + " · " : "") +
     `Gold ${medals[0]}s / Silver ${medals[1]}s / Bronze ${medals[2]}s`;
   el("start").textContent = "RACE   ›";
@@ -160,7 +164,8 @@ function start() {
   unlock();
   clearEffects();
   jump = false;
-  race = new Race();
+  resetScenery();
+  race = new Race(obstacles);
   wagons = undefined;
   wide = 0;
   map.hidden = false;
@@ -238,6 +243,9 @@ function tick() {
   const old = race.cp;
   const wasFree = race.free;
   race.step(gas, down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft"), jump);
+  stepScenery();
+  if (race.collision === "tree") derail();
+  else if (race.collision) impact();
   if (race.free) {
     if (!wasFree) {
       wagons = new Wagons(race, race.derailDelay > 0);
@@ -261,7 +269,7 @@ function tick() {
     const diff = race.ticks - (best?.splits[old] ?? 0);
     message = best
       ? (diff > 0 ? "+" : "") + time(diff)
-      : "GATE " + race.cp + "   ✓";
+      : "STATION " + race.cp + "   ✓";
     until = race.ticks + 55;
     if (race.cp === 5) {
       const t = race.ticks;
@@ -319,7 +327,7 @@ function draw() {
   el("clock").textContent =
     time(ticks) + "  /  " + (best ? time(best.ticks) : "—");
   el("speed").textContent = Math.round(Math.abs(v) * 3.6) + " KM/H";
-  el("gate").textContent = "GATES  " + race.cp + " / 4";
+  el("gate").textContent = race.cp >= 4 ? "FINISH" : "STN  " + race.cp + " / 4";
   const level = free ? "" : warning(s, v);
   el("speed").className = level;
   const danger = level === "danger" || level === "urgent";
@@ -328,35 +336,40 @@ function draw() {
     ? mobile
       ? "HOLD GO TO START"
       : "HOLD W TO GO"
-    : race.switching
-      ? "SWITCHING TRACKS"
-      : race.canSwitch && !race.express
-        ? mobile
-          ? "▶ + HOP · EXPRESS"
-          : "D + SPACE · EXPRESS"
-        : race.express && !free && !danger
-          ? "EXPRESS · BOOST"
-          : race.missed
-            ? "MISSED THE GAP · TRY AGAIN"
-            : adventure && !free && s > gap - Math.max(100, v * 1.9) && s < gap
-              ? s > gap - Math.max(12, v * 0.54)
-                ? mobile
-                  ? "TAP HOP NOW"
-                  : "SPACE · HOP NOW"
-                : "BROKEN BRIDGE · GET READY"
-              : adventure && !free && !danger && s > 1440 && s < 1540
-                ? s > 1510
-                  ? "HOP NOW · STEER BETWEEN FLAGS"
-                  : "SHORTCUT · GET READY"
-                : free
+    : race.crashTicks
+      ? "TREE HIT · RECOVERING"
+      : race.switching
+        ? "SWITCHING TRACKS"
+        : race.canSwitch && !race.express
+          ? mobile
+            ? "▶ + HOP · EXPRESS"
+            : "D + SPACE · EXPRESS"
+          : race.express && !free && !danger
+            ? "EXPRESS · BOOST"
+            : race.missed
+              ? "MISSED THE GAP · TRY AGAIN"
+              : adventure &&
+                  !free &&
+                  s > gap - Math.max(100, v * 1.9) &&
+                  s < gap
+                ? s > gap - Math.max(12, v * 0.54)
                   ? mobile
-                    ? "OFF TRACK · STEER ◀ ▶"
-                    : "OFF TRACK  ·  STEER A / D"
-                  : danger
-                    ? "BRAKE  ▼  120 KM/H"
-                    : ticks < until
-                      ? message
-                      : "";
+                    ? "TAP HOP NOW"
+                    : "SPACE · HOP NOW"
+                  : "BROKEN BRIDGE · GET READY"
+                : adventure && !free && !danger && s > 1440 && s < 1540
+                  ? s > 1510
+                    ? "HOP NOW · STEER BETWEEN FLAGS"
+                    : "SHORTCUT · GET READY"
+                  : free
+                    ? mobile
+                      ? "OFF TRACK · STEER ◀ ▶"
+                      : "OFF TRACK  ·  STEER A / D"
+                    : danger
+                      ? "BRAKE  ▼  120 KM/H"
+                      : ticks < until
+                        ? message
+                        : "";
 }
 function frame(now: number) {
   const dt = Math.min(0.2, (now - previous) / 1000);

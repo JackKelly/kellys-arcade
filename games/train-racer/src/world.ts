@@ -34,6 +34,55 @@ const ink = 0x192d42,
   red = config.paint,
   gold = 0xffbe25,
   white = 0xfff5cd;
+import { Obstacles } from "./obstacles";
+export const obstacles = new Obstacles();
+const falling: { age: number; apply: (t: number) => void }[] = [];
+export function resetScenery() {
+  obstacles.reset();
+  for (const f of falling) f.apply(0);
+  falling.length = 0;
+}
+export function stepScenery() {
+  for (const f of falling) if (f.age < 34) f.apply(++f.age / 34);
+}
+// All breakable parts use the box batch. Keep their original matrices for retries.
+let boxes: T.InstancedMesh;
+function breakable(
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  d: number,
+  height: number,
+  build: () => void,
+) {
+  const first = batch.get(box)?.length ?? 0;
+  build();
+  const parts = batch.get(box)!.slice(first);
+  obstacles.add(w < 1 ? "post" : "house", x, z, w, d, height, (a) => {
+    const axis = new T.Vector3(-Math.cos(a), 0, -Math.sin(a));
+    const origin = new T.Matrix4().makeTranslation(-x, -y, -z);
+    const transform = new T.Matrix4(),
+      m = new T.Matrix4();
+    falling.push({
+      age: 0,
+      apply(t) {
+        const angle = (t * t * Math.PI) / 2;
+        transform
+          .makeRotationAxis(axis, angle)
+          .setPosition(x, y - Math.sin(angle) * Math.min(w, d) * 0.45, z)
+          .multiply(origin);
+        parts.forEach((part, i) =>
+          boxes.setMatrixAt(
+            first + i,
+            m.multiplyMatrices(transform, part.matrix),
+          ),
+        );
+        boxes.instanceMatrix.needsUpdate = true;
+      },
+    });
+  });
+}
 const batch = new Map<T.BufferGeometry, T.Object3D[]>();
 function shape(
   parent: T.Object3D,
@@ -95,26 +144,28 @@ if (!peckham)
         continue;
       const y = altitude(z),
         h = 6 + (i % 3) * 1.3;
-      const roof = [0xaf3823, 0x235977, 0x704137][i % 3];
-      shape(scene, 0xffe0a4, x, y + h / 2, z, 11, h, 10);
-      shape(scene, 0x874c32, x, y + h - 1, z, 11.3, 2, 10.3);
-      for (const side of [-1, 1]) {
-        shape(
-          scene,
-          roof,
-          x + side * 3,
-          y + h + 1.4,
-          z,
-          7.6,
-          0.9,
-          12,
-        ).rotation.z = -side * 0.45;
-        for (const k of [-3, 0, 3]) {
-          shape(scene, 0x234254, x + side * 5.55, y + 3, z + k, 0.3, 2, 1.8);
-          shape(scene, 0xffc865, x + k, y + 3, z + side * 5.05, 1.8, 2, 0.25);
+      breakable(x, y, z, 5.5, 5, h + 2, () => {
+        const roof = [0xaf3823, 0x235977, 0x704137][i % 3];
+        shape(scene, 0xffe0a4, x, y + h / 2, z, 11, h, 10);
+        shape(scene, 0x874c32, x, y + h - 1, z, 11.3, 2, 10.3);
+        for (const side of [-1, 1]) {
+          shape(
+            scene,
+            roof,
+            x + side * 3,
+            y + h + 1.4,
+            z,
+            7.6,
+            0.9,
+            12,
+          ).rotation.z = -side * 0.45;
+          for (const k of [-3, 0, 3]) {
+            shape(scene, 0x234254, x + side * 5.55, y + 3, z + k, 0.3, 2, 1.8);
+            shape(scene, 0xffc865, x + k, y + 3, z + side * 5.05, 1.8, 2, 0.25);
+          }
         }
-      }
-      shape(scene, 0x75493a, x + 3, y + h + 2, z + 2, 1.4, 5, 1.4);
+        shape(scene, 0x75493a, x + 3, y + h + 2, z + 2, 1.4, 5, 1.4);
+      });
     }
   }
 // A pair of gondolas travels in opposite directions over the line.
@@ -238,6 +289,7 @@ else {
     )
       continue;
     const h = 3 + rand() * 14;
+    obstacles.add("tree", x, z, 0.4, 0.4, h);
     shape(scene, 0x704434, x, h * 0.16, z, 0.6, h * 0.32, 0.6);
     shape(scene, 0x106150, x, h * 0.46, z, h * 0.54, h * 0.68, h * 0.54, cone);
     shape(
@@ -288,6 +340,7 @@ else {
         continue;
       const y = altitude(z),
         h = rand() * 12 + 6;
+      obstacles.add("tree", x, z, 0.6, 0.6, h);
       shape(
         scene,
         0x174d43,
@@ -400,37 +453,87 @@ samples.forEach(({ x, z, a }, i) => {
   for (const k of [-1, 1]) {
     part(0xb3c0c6, k, 0.21, 0.16, 0.19, 1.12);
     if (i % 10 === 0 && !(peckham && k > 0 && i >= 40 && i <= 280))
-      part(0xf9dc63, k * 4, 0.48, 0.16, 1, 0.16);
+      breakable(
+        x + k * 4 * Math.cos(a),
+        h,
+        z + k * 4 * Math.sin(a),
+        0.08,
+        0.08,
+        1,
+        () => part(0xf9dc63, k * 4, 0.48, 0.16, 1, 0.16),
+      );
   }
 });
+function board(label: string, x: number, y: number, z: number, a = 0) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 768;
+  canvas.height = 132;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#102d46";
+  ctx.fillRect(0, 0, 768, 132);
+  ctx.fillStyle = "#ffad35";
+  ctx.fillRect(0, 118, 768, 14);
+  ctx.fillStyle = "white";
+  ctx.font = "bold 78px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(label, 384, 88, 720);
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  const sign = new T.Mesh(
+    new T.PlaneGeometry(14, 2.4),
+    new T.MeshBasicMaterial({ map }),
+  );
+  sign.rotation.y = -a;
+  sign.position.set(x, y, z);
+  scene.add(sign);
+}
+
+const names = peckham
+  ? ["Denmark Hill", "Brixton", "Dulwich", "The Rye", "Peckham Rye"]
+  : adventure
+    ? ["Summit", "Glacier", "Pine Ridge", "Lake End", "Valley"]
+    : ["North Peak", "Timber Mill", "High Meadow", "West Vale", "Alpine Base"];
 gates.forEach(({ x, z, a }, i) => {
-  for (const k of [-1, 1])
-    for (let j = 0; j < 14; j++)
+  const y = altitude(z);
+  for (const side of [-1, 1]) {
+    function platform(
+      c: number,
+      l: number,
+      f: number,
+      h: number,
+      w: number,
+      height: number,
+      d: number,
+    ) {
+      const px = x + side * l * Math.cos(a) + f * Math.sin(a),
+        pz = z + side * l * Math.sin(a) - f * Math.cos(a);
       shape(
         scene,
-        j % 2 ? ink : gold,
-        x + k * 5.8 * Math.cos(a),
-        altitude(z) + j + 0.5,
-        z + k * 5.8 * Math.sin(a),
-        0.6,
-        1,
-        0.6,
+        c,
+        px,
+        y + h + f * slope(z) * Math.cos(a),
+        pz,
+        w,
+        height,
+        d,
         box,
         a,
-      );
-  for (let j = -6; j <= 6; j++)
-    shape(
-      scene,
-      j % 2 ? white : i === 4 ? ink : red,
-      x + j * Math.cos(a),
-      altitude(z) + 14,
-      z + j * Math.sin(a),
-      1,
-      1.1,
-      0.8,
-      box,
-      a,
-    );
+      ).rotation.set(Math.atan(slope(z) * Math.cos(a)), -a, 0, "YXZ");
+    }
+    platform(0x93877b, 6, 0, 0.15, 5, 1, 24);
+    platform(gold, 3.8, 0, 0.68, 0.3, 0.08, 24);
+    platform(peckham ? 0x206468 : red, 6, 0, 5.8, 5.4, 0.5, 21);
+    platform(white, 6, 0, 5.46, 5.2, 0.2, 21);
+    for (const f of [-9, 0, 9]) platform(ink, 7, f, 3, 0.34, 5.6, 0.34);
+    platform(ink, 5.7, 0, 6.3, 0.35, 2, 0.35);
+  }
+  board(
+    (i === 4 ? "FINISH" : "0" + (i + 1)) + "  ·  " + names[i],
+    x,
+    y + 7.3,
+    z,
+    a,
+  );
 });
 batch.forEach((list, g) => {
   const mesh = new T.InstancedMesh(
@@ -443,6 +546,7 @@ batch.forEach((list, g) => {
     mesh.setMatrixAt(i, o.matrix);
     mesh.setColorAt(i, new T.Color(o.userData.col));
   });
+  if (g === box) boxes = mesh;
   scene.add(mesh);
 });
 function vehicle(engine: boolean) {
@@ -540,64 +644,6 @@ function london() {
   scene.background = new T.Color(0xffd9ac);
   scene.fog = new T.FogExp2(0xffdfbb, 0.0038);
   block(0x82966b, -120, -9, 0, 2200, 2, 2200);
-  function board(label: string, x: number, y: number, z: number, a = 0) {
-    const canvas = document.createElement("canvas");
-    canvas.width = 768;
-    canvas.height = 132;
-    const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = "#102d46";
-    ctx.fillRect(0, 0, 768, 132);
-    ctx.fillStyle = "#ffad35";
-    ctx.fillRect(0, 118, 768, 14);
-    ctx.fillStyle = "white";
-    ctx.font = "bold 78px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(label, 384, 88, 720);
-    const map = new T.CanvasTexture(canvas);
-    map.colorSpace = T.SRGBColorSpace;
-    const sign = new T.Mesh(
-      new T.PlaneGeometry(14, 2.4),
-      new T.MeshBasicMaterial({ map }),
-    );
-    sign.rotation.y = -a;
-    sign.position.set(x, y, z);
-    scene.add(sign);
-  }
-  for (const [s, name] of [
-    [0, "Peckham Rye"],
-    [318, "Denmark Hill"],
-  ] as const) {
-    const { x, z, a } = rail(s);
-    function local(side: number, f: number) {
-      return {
-        x: x + side * Math.cos(a) + f * Math.sin(a),
-        z: z + side * Math.sin(a) - f * Math.cos(a),
-      };
-    }
-    for (const side of [-1, 1]) {
-      const p = local(side * 6, 0);
-      block(0x978c83, p.x, 0, p.z, 6, 1, 68, box, a);
-      block(
-        gold,
-        p.x - side * 2.65 * Math.cos(a),
-        0.52,
-        p.z - side * 2.65 * Math.sin(a),
-        0.23,
-        0.06,
-        68,
-        box,
-        a,
-      );
-      block(0x206468, p.x, 5.6, p.z, 6, 0.45, 60, box, a);
-      for (let i = -30; i <= 30; i += 6) {
-        const q = local(side * 7, i);
-        block(0x144953, q.x, 2.8, q.z, 0.32, 5.6, 0.32, box, a);
-        block(white, q.x, 5.25, q.z, 0.45, 0.25, 5, box, a);
-      }
-    }
-    const q = local(0, 24);
-    board(name, q.x, 6.4, q.z, a);
-  }
   board("Victoria  ↑", -12, 4, -104);
   for (const side of [-1, 1])
     block(ink, -12 + side * 6, -2, -104, 0.4, 12, 0.4);
@@ -628,6 +674,7 @@ function london() {
             tz = z + rand() * 39 - 20;
           if (near.some((p) => (p.x - tx) ** 2 + (p.z - tz) ** 2 < 15 ** 2))
             continue;
+          obstacles.add("tree", tx, tz, 1, 1, 5);
           block(0x634338, tx, -4, tz, 1, 8, 1);
           block(
             rand() < 0.5 ? 0x419568 : 0x91b542,
@@ -650,21 +697,23 @@ function london() {
       ];
       for (const side of [-1, 1]) {
         const cz = z + side * 12;
-        block(brick, x, h / 2 - 8, cz, 41, h, 14);
-        block(0x414052, x, h - 7, cz, 42, 2, 15);
-        for (let j = -16; j <= 16; j += 8) {
-          block(brick, x + j, h - 5, cz, 1.6, 3, 2);
-          for (let y = -5; y < h - 8; y += 4)
-            block(
-              rand() < 0.18 ? 0xffdf93 : 0x364657,
-              x + j,
-              y,
-              cz + side * 7,
-              4,
-              2.1,
-              0.28,
-            );
-        }
+        breakable(x, -8, cz, 20.5, 7, h - 6, () => {
+          block(brick, x, h / 2 - 8, cz, 41, h, 14);
+          block(0x414052, x, h - 7, cz, 42, 2, 15);
+          for (let j = -16; j <= 16; j += 8) {
+            block(brick, x + j, h - 5, cz, 1.6, 3, 2);
+            for (let y = -5; y < h - 8; y += 4)
+              block(
+                rand() < 0.18 ? 0xffdf93 : 0x364657,
+                x + j,
+                y,
+                cz + side * 7,
+                4,
+                2.1,
+                0.28,
+              );
+          }
+        });
       }
     }
   }

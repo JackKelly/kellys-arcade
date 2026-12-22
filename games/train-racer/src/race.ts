@@ -99,6 +99,9 @@ export class Race {
     const t = 1 - this.settling / config.settleTime;
     return t * t * (3 - 2 * t);
   }
+  constructor(private scenery?: import("./obstacles").Obstacles) {}
+  crashTicks = 0;
+  collision?: import("./obstacles").Kind;
   missed = 0;
   cool = 0;
   ticks = 0;
@@ -106,6 +109,7 @@ export class Race {
   splits: number[] = [];
   history: Pose[] = [];
   respawn() {
+    this.crashTicks = 0;
     this.express = this.switching = false;
     this.s = this.cp ? marks[this.cp - 1] : 0;
     this.p = rail(this.s);
@@ -117,6 +121,13 @@ export class Race {
     const c = config,
       h = c.dt;
     this.ticks++;
+    this.collision = undefined;
+    if (this.crashTicks) {
+      if (!--this.crashTicks) this.respawn();
+      if (this.ticks % 3 === 0 && this.ticks <= 36000)
+        this.history.push({ ...this.p });
+      return;
+    }
     this.missed = Math.max(0, this.missed - h);
     this.cool = Math.max(0, this.cool - h);
     hop = hop && !this.cool;
@@ -180,9 +191,15 @@ export class Race {
       p.z -= Math.cos(p.a) * this.v * h;
       this.vy -= c.gravity * h;
       p.y = Math.max(0, p.y + this.vy * h);
+      this.collision = this.scenery?.hit(p, this.v);
+      if (this.collision === "tree") {
+        this.v = this.vy = 0;
+        this.crashTicks = 66;
+      } else if (this.collision)
+        this.v *= this.collision === "house" ? 0.72 : 0.97;
       // Give an overspeed derailment time to leave the bend.
       this.derailDelay = Math.max(0, this.derailDelay - h);
-      if (!p.y && !this.derailDelay) {
+      if (!this.crashTicks && !p.y && !this.derailDelay) {
         let best = c.capture,
           nearest = -1,
           onExpress = false;
