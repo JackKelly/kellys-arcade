@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>Victoria Bound · Kelly’s Arcade</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="glass"></div>
+    <header>
+      <b>VICTORIA BOUND</b><span id="clock"></span
+      ><button id="sound">Sound on</button
+      ><button id="pause">Pause · Map</button>
+    </header>
+    <figure id="archive" hidden>
+      <img alt="" id="platform" />
+      <figcaption id="caption"></figcaption>
+    </figure>
+    <section id="cab">
+      <div id="rim"></div>
+      <div id="desk">
+        <div class="dial">
+          <svg viewBox="-100 -100 200 200" id="dial"></svg>
+          <div id="speed">0</div>
+          <small>MPH</small>
+        </div>
+        <div id="monitor">
+          <div class="row">
+            <label id="next">AT PLATFORM</label><b id="distance"></b>
+          </div>
+          <div class="row">
+            <strong id="station"></strong><span id="limit"></span>
+          </div>
+          <div id="bar"><div></div></div>
+          <div id="instruction"></div>
+          <div id="extra"></div>
+        </div>
+        <div id="handle">
+          <div class="row"><label>CONTROLLER</label><b id="notch">B2</b></div>
+          <div id="ticks"></div>
+          <div class="buttons">
+            <button id="brake">− Brake</button
+            ><button id="power">+ Power</button>
+          </div>
+        </div>
+        <div id="switches">
+          <button id="door">Open doors</button><button id="coast">Coast</button
+          ><button id="emergency">Emergency</button>
+        </div>
+      </div>
+    </section>
+    <main id="brief">
+      <div id="panel">
+        <div id="map">
+          <canvas id="chart" width="1500" height="1000"></canvas
+          ><small
+            >Modified Copernicus Sentinel data 2025　·　<a
+              href="https://www.openstreetmap.org/copyright"
+              >© OpenStreetMap</a
+            ></small
+          >
+        </div>
+        <article>
+          <label>KELLY’S ARCADE　 /　 SOUTH LONDON</label>
+          <h1 id="title">Victoria Bound</h1>
+          <p id="summary">
+            Drive a four-car electric train from Peckham Rye to London Victoria
+            via Denmark Hill.
+          </p>
+          <div id="itinerary"></div>
+          <div id="help">
+            Open the doors to board passengers. Close them when ready, then
+            increase power one notch at a time. Brake to a stand within 8 m of
+            each stop marker.
+          </div>
+          <p id="keys">
+            W / S　Power / brake　 ·　 C　Coast　 ·　 D　Doors<br />Space　Emergency
+            brake　 ·　 Esc　Pause
+          </p>
+          <button id="start" disabled>Preparing route…</button>
+          <footer>
+            <a href="../">Arcade</a><button id="again" hidden>Restart</button
+            ><a href="./credits.html" target="_blank">Sources &amp; realism</a>
+          </footer>
+        </article>
+      </div>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

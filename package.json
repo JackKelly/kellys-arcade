@@ -4,10 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "vitest run",
-    "build": "vite build && node -e \"require('fs').copyFileSync('index.html','dist/index.html')\"",
+    "test": "vitest run && vitest run --config victoria.config.js games/victoria",
+    "build": "vite build && vite build games/victoria --config victoria.config.js && node -e \"require('fs').copyFileSync('index.html','dist/index.html')\"",
     "typecheck": "tsc --noEmit",
-    "dev": "vite"
+    "dev": "vite",
+    "victoria": "vite games/victoria --config victoria.config.js"
   },
   "keywords": [],
   "author": "",
