@@ -100,7 +100,8 @@ export class Race {
     return t * t * (3 - 2 * t);
   }
   constructor(private scenery?: import("./obstacles").Obstacles) {}
-  crashTicks = 0;
+  // +1 for a tree ahead, -1 for a tree behind. Only driving away releases it.
+  blockedDirection = 0;
   collision?: import("./obstacles").Kind;
   missed = 0;
   cool = 0;
@@ -109,7 +110,7 @@ export class Race {
   splits: number[] = [];
   history: Pose[] = [];
   respawn() {
-    this.crashTicks = 0;
+    this.blockedDirection = 0;
     this.express = this.switching = false;
     this.s = this.cp ? marks[this.cp - 1] : 0;
     this.p = rail(this.s);
@@ -122,12 +123,6 @@ export class Race {
       h = c.dt;
     this.ticks++;
     this.collision = undefined;
-    if (this.crashTicks) {
-      if (!--this.crashTicks) this.respawn();
-      if (this.ticks % 3 === 0 && this.ticks <= 36000)
-        this.history.push({ ...this.p });
-      return;
-    }
     this.missed = Math.max(0, this.missed - h);
     this.cool = Math.max(0, this.cool - h);
     hop = hop && !this.cool;
@@ -186,20 +181,43 @@ export class Race {
       }
     } else {
       const p = this.p;
+      if (this.blockedDirection * throttle < 0) this.blockedDirection = 0;
+      if (this.blockedDirection) {
+        this.v = 0;
+        steer = 0;
+      }
+      const { x, z, a } = p;
       p.a += steer * h * (p.y > 0 ? 1 : 1.95);
-      p.x += Math.sin(p.a) * this.v * h;
-      p.z -= Math.cos(p.a) * this.v * h;
+      // Ignore a turn into the trunk so the player can still back out.
+      if (steer && this.scenery?.touchesTree(p)) p.a = a;
+      const dx = Math.sin(p.a) * this.v * h;
+      const dz = -Math.cos(p.a) * this.v * h;
+      p.x += dx;
+      p.z += dz;
       this.vy -= c.gravity * h;
       p.y = Math.max(0, p.y + this.vy * h);
       this.collision = this.scenery?.hit(p, this.v);
       if (this.collision === "tree") {
+        // Find the last clear point of this step, even at 300 km/h.
+        // The next reverse step must start outside the trunk.
+        let clear = 0,
+          blocked = 1;
+        for (let i = 0; i < 8; i++) {
+          const t = (clear + blocked) / 2;
+          p.x = x + dx * t;
+          p.z = z + dz * t;
+          if (this.scenery!.touchesTree(p)) blocked = t;
+          else clear = t;
+        }
+        p.x = x + dx * clear;
+        p.z = z + dz * clear;
+        this.blockedDirection = Math.sign(this.v);
         this.v = this.vy = 0;
-        this.crashTicks = 66;
       } else if (this.collision)
         this.v *= this.collision === "house" ? 0.72 : 0.97;
       // Give an overspeed derailment time to leave the bend.
       this.derailDelay = Math.max(0, this.derailDelay - h);
-      if (!this.crashTicks && !p.y && !this.derailDelay) {
+      if (!this.blockedDirection && !p.y && !this.derailDelay) {
         let best = c.capture,
           nearest = -1,
           onExpress = false;

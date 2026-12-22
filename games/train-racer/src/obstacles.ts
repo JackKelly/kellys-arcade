@@ -45,14 +45,14 @@ export class Obstacles {
     for (const item of this.fallen) item.down = false;
     this.fallen = [];
   }
-  hit(p: Pose, v: number) {
+  private contact(p: Pose, tree: boolean) {
     const items = this.cells.get(
       Math.floor(p.x / 24) + "," + Math.floor(p.z / 24),
     );
-    if (!items || !v) return;
-    const a = p.a + (v < 0 ? Math.PI : 0);
+    if (!items) return;
+    const a = p.a;
     for (const o of items) {
-      if (o.down || p.y > o.height) continue;
+      if ((o.kind === "tree") !== tree || o.down || p.y > o.height) continue;
       for (const offset of [1.6, 0, -1.6]) {
         const dx = Math.max(
           0,
@@ -62,14 +62,21 @@ export class Obstacles {
           0,
           Math.abs(p.z - offset * Math.cos(a) - o.z) - o.d,
         );
-        if (dx * dx + dz * dz > 1.5 ** 2) continue;
-        if (o.kind !== "tree") {
-          o.down = true;
-          this.fallen.push(o);
-          o.fall?.(a);
-        }
-        return o.kind;
+        if (dx * dx + dz * dz <= 1.5 ** 2) return o;
       }
     }
+  }
+  touchesTree(p: Pose) {
+    return !!this.contact(p, true);
+  }
+  hit(p: Pose, v: number) {
+    if (!v) return;
+    if (this.touchesTree(p)) return "tree";
+    const item = this.contact(p, false);
+    if (!item) return;
+    item.down = true;
+    this.fallen.push(item);
+    item.fall?.(p.a + (v < 0 ? Math.PI : 0));
+    return item.kind;
   }
 }

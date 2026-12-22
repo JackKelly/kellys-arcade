@@ -326,7 +326,8 @@ function draw() {
   );
   el("clock").textContent =
     time(ticks) + "  /  " + (best ? time(best.ticks) : "—");
-  el("speed").textContent = Math.round(Math.abs(v) * 3.6) + " KM/H";
+  el("speed").textContent =
+    (v < -0.15 ? "R  " : "") + Math.round(Math.abs(v) * 3.6) + " KM/H";
   el("gate").textContent = race.cp >= 4 ? "FINISH" : "STN  " + race.cp + " / 4";
   const level = free ? "" : warning(s, v);
   el("speed").className = level;
@@ -336,8 +337,14 @@ function draw() {
     ? mobile
       ? "HOLD GO TO START"
       : "HOLD W TO GO"
-    : race.crashTicks
-      ? "TREE HIT · RECOVERING"
+    : race.blockedDirection
+      ? race.blockedDirection > 0
+        ? mobile
+          ? "HOLD BRAKE TO REVERSE"
+          : "HOLD S / ↓ TO REVERSE"
+        : mobile
+          ? "HOLD GO TO MOVE FORWARD"
+          : "HOLD W / ↑ TO MOVE FORWARD"
       : race.switching
         ? "SWITCHING TRACKS"
         : race.canSwitch && !race.express
