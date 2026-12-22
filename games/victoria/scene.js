@@ -1,3 +1,4 @@
+import { passengerOffset } from "./boarding";
 import * as T from "three";
 import { stations, limits } from "./drive";
 export function world(data, images, canvas) {
@@ -87,28 +88,67 @@ export function world(data, images, canvas) {
   const brick = tex(images.red_brick_03),
     stone = tex(images.concrete_wall_004),
     gravel = tex(images.gravel);
-  const front = paint(1024, 1024, (c) => {
-    c.drawImage(images.red_brick_03, 0, 0, 1024, 1024);
-    for (let i = 0; i < 4; i++)
+  const slate = tex(images.roof_slates_02);
+  const fronts = [
+    images.red_brick_03,
+    images.brown_brick_02,
+    images.concrete_tile_facade,
+  ].map((surface, type) =>
+    paint(1024, 1024, (c) => {
+      c.drawImage(surface, 0, 0, 1024, 1024);
       for (let j = 0; j < 3; j++) {
-        const x = i * 256 + 64,
-          y = j * 341 + 67;
-        c.fillStyle = "#352d29";
-        c.fillRect(x - 8, y - 7, 150, 207);
-        c.fillStyle = "#c0bcb1";
-        c.fillRect(x, y, 132, 198);
-        const g = c.createLinearGradient(x, y, x + 60, y + 190);
-        g.addColorStop(0, "#687683");
-        g.addColorStop(0.65, rnd() > 0.7 ? "#847666" : "#263038");
-        g.addColorStop(1, "#131e25");
-        c.fillStyle = g;
-        c.fillRect(x + 6, y + 7, 120, 181);
-        c.fillStyle = "#b5b4ae";
-        c.fillRect(x + 63, y, 5, 190);
-        c.fillRect(x, y + 65, 132, 6);
-        c.fillRect(x - 12, y + 194, 156, 10);
+        c.fillStyle = "#170f0938";
+        c.fillRect(0, j * 341, 1024, 17);
+        c.fillStyle = "#fff3de55";
+        c.fillRect(0, j * 341, 1024, 6);
       }
-  });
+      for (let i = 0; i < 4; i++)
+        for (let j = 0; j < 3; j++) {
+          const x = i * 256 + 64,
+            y = j * 341 + 67;
+          c.fillStyle = "#352d29";
+          c.fillRect(x - 8, y - 7, 150, 207);
+          c.fillStyle = "#c0bcb1";
+          c.fillRect(x, y, 132, 198);
+          const g = c.createLinearGradient(x, y, x + 60, y + 190);
+          g.addColorStop(0, "#687683");
+          g.addColorStop(0.65, rnd() > 0.7 ? "#847666" : "#263038");
+          g.addColorStop(1, "#131e25");
+          c.fillStyle = g;
+          c.fillRect(x + 6, y + 7, 120, 181);
+          c.globalAlpha = 0.35;
+          c.drawImage(
+            images.skyp,
+            i * 200,
+            j * 45,
+            280,
+            365,
+            x + 6,
+            y + 7,
+            120,
+            181,
+          );
+          c.globalAlpha = 1;
+          if (rnd() < 0.5) {
+            c.fillStyle = "#e0d5ba90";
+            c.fillRect(x + 6, y + 7, 120, 15 + rnd() * 96);
+          }
+          if (type === 2) {
+            c.fillStyle = "#18232b";
+            c.fillRect(x - 58, y, 58, 198);
+            c.fillRect(x + 132, y, 58, 198);
+          }
+          c.fillStyle = "#110b0970";
+          c.fillRect(x, y, 132, 12);
+          c.fillRect(x, y, 8, 198);
+
+          c.fillStyle = "#b5b4ae";
+          c.fillRect(x + 63, y, 5, 190);
+          c.fillRect(x, y + 65, 132, 6);
+          c.fillRect(x - 12, y + 194, 156, 10);
+        }
+    }),
+  );
   const sleepers = paint(512, 512, (c) => {
     c.drawImage(images.gravel, 0, 0, 512, 512);
     for (let i = 0; i < 6; i++) {
@@ -237,10 +277,45 @@ export function world(data, images, canvas) {
       Math.floor(rnd() * 5)
     ];
     const top = h - 5;
+    const type = h > 18 ? 2 : rnd() < 0.45 ? 1 : 0;
+    const front = fronts[type];
+    const near = centers[current].distanceTo(V(x, 0, z)) < 103;
+    const pitched = near && h < 15 && points.length <= 12;
+    const ridge = V(0, top + 2, 0);
+    for (const [u, v] of points.slice(1)) {
+      ridge.x += u / (points.length - 1);
+      ridge.z += v / (points.length - 1);
+    }
+
     const contour = points.map(([x, z]) => new T.Vector2(x, z));
     for (let j = 1; j < points.length; j++) {
       let a = V(points[j - 1][0], -7, points[j - 1][1]),
         b = V(points[j][0], -7, points[j][1]);
+      const A = V(a.x, top, a.z),
+        B = V(b.x, top, b.z);
+      if (pitched && A.distanceTo(ridge) < 18) {
+        quad(A, B, ridge, ridge, 0xa3a5ad, slate, A.distanceTo(B) / 4, 1.3);
+        if (j === 1) {
+          const foot = A.clone().lerp(ridge, 0.59);
+          beam(
+            foot,
+            foot.clone().add(V(0.84, 0, 0)),
+            0.65,
+            1.6,
+            0xbe8870,
+            brick,
+          );
+          for (const dx of [0.16, 0.64])
+            beam(
+              foot.clone().add(V(dx, 1.6, 0)),
+              foot.clone().add(V(dx + 0.16, 1.6, 0)),
+              0.2,
+              0.46,
+              0x9b5036,
+            );
+        }
+      }
+      if (near && A.distanceTo(B) > 2) beam(A, B, 0.23, 0.2, 0x484442);
       quad(
         a,
         b,
@@ -280,7 +355,7 @@ export function world(data, images, canvas) {
       0.36,
       other ? 0xf1e4d8 : 0xffffff,
       other ? sleepers : gravel,
-      other ? 3.7 : 1.6,
+      other ? 3.7 : 4.8,
     );
     for (const k of [-0.718, 0.718]) {
       line(k, -0.17, 0.12, 0.14, 0x422f25);
@@ -306,6 +381,20 @@ export function world(data, images, canvas) {
         if (centers[current].distanceTo(a) < 80) track(a, b, true);
       }
     }
+  const ivy = paint(512, 512, (c) => {
+    c.drawImage(images.leafy_grass, 0, 0, 512, 512);
+    c.globalCompositeOperation = "destination-in";
+    c.beginPath();
+    c.moveTo(0, 0);
+    for (let x = 0; x <= 512; x += 4)
+      c.lineTo(
+        x,
+        185 + 90 * Math.sin(x * 0.06) + 65 * Math.sin(x * 0.024) + rnd() * 110,
+      );
+    c.lineTo(512, 0);
+    c.fill();
+  });
+  mat(ivy).alphaTest = 0.45;
   const tunnels = [
     [1052, 1171],
     [1359, 1381],
@@ -334,12 +423,90 @@ export function world(data, images, canvas) {
         pole(s, k * 14, 0, 3, 0.25, 0x75797a);
       } else if (s < 7650)
         along(s, s + 4, l, -0.85, 0.36, 1.22, 0x917768, brick);
-      if (s % 40 === 0 && cutting) pole(s, l, 4, 0.85, 0.13, 0x383838);
+      if (cutting) {
+        along(s, s + 4, l, 5, 0.72, 0.22, 0xa29783, stone);
+        if (s % 8 === 0)
+          along(
+            s - 0.31,
+            s + 0.31,
+            l - k * 0.26,
+            -0.6,
+            0.62,
+            5.7,
+            0x977b6e,
+            brick,
+          );
+        if (s % 12 === 0) pole(s, l - k * 0.56, -0.45, 5.55, 0.105, 0x393b37);
+        if (rnd() < 0.36) {
+          const side = l - k * 0.42;
+          quad(
+            at(s, side, 3.5),
+            at(s + 4, side, 3.5),
+            at(s + 4, side, 5.25),
+            at(s, side, 5.25),
+            0x819362,
+            ivy,
+          );
+        }
+        for (const y of [0.62, 0.79])
+          along(s, s + 4, l - k * 0.64, y, 0.08, 0.08, 0x2a2824);
+      } else if (!bridge && s < 7650) {
+        along(s, s + 4, l, 0.37, 0.51, 0.12, 0xaaa393, stone);
+        if (s % 8 === 0) pole(s, l, 0.48, 1.32, 0.075, 0x444746);
+        for (const y of [0.85, 1.35, 1.74])
+          along(s, s + 4, l, y, 0.045, 0.046, 0x464d50);
+      }
+      if (bridge) {
+        const left = at(s, k * 14, 1),
+          right = at(s + 4, k * 14, 1);
+        const high = at(s + 2, k * 14, 3);
+        beam(left, high, 0.19, 0.2, 0x414947);
+        beam(high, right, 0.19, 0.2, 0x414947);
+        along(s, s + 4, k * 14, 3, 0.3, 0.23, 0x484f4c);
+      }
     }
     if (tunnels.some(([a, b]) => s >= a && s < b)) {
       along(s, s + 4, 0, 5.2, 17, 2, 0x3e3028, brick);
       if (s % 12 === 0) along(s, s + 1, -3, 5, 0.22, 0.15, 0xffe1ae);
     }
+  }
+  // Pool fasteners for the immediate foreground instead of modelling the full 8 km.
+  const fittings = new T.InstancedMesh(
+    new T.BoxGeometry(),
+    new T.MeshLambertMaterial(),
+    112 * 7,
+  );
+  fittings.frustumCulled = false;
+  scene.add(fittings);
+  const partMatrix = new T.Object3D();
+  let lastSleeper = -1;
+  function updateFittings(s) {
+    const start = Math.max(0, Math.floor((s + 50) / 0.67) - 3);
+    if (lastSleeper === start) return;
+    let count = 0;
+    for (let i = start; i < start + 112; i++) {
+      const distance = -50 + i * 0.67,
+        p = at(distance),
+        d = tangent(distance);
+      partMatrix.rotation.y = Math.atan2(-d.x, -d.z);
+      function clip(x, y, w, h, length, color) {
+        partMatrix.position.set(p.x - d.z * x, y, p.z + d.x * x);
+        partMatrix.scale.set(w, h, length);
+        partMatrix.updateMatrix();
+        fittings.setMatrixAt(count, partMatrix.matrix);
+        if (lastSleeper === -1) fittings.setColorAt(count, col.set(color));
+        count++;
+      }
+      for (const k of [-0.718, 0.718]) {
+        clip(k, -0.143, 0.44, 0.035, 0.23, 0x493627);
+        for (const dx of [-0.129, 0.129])
+          clip(k + dx, -0.099, 0.081, 0.066, 0.14, 0x89563a);
+      }
+      if (i % 4 === 0) clip(1.24, -0.085, 0.21, 0.17, 0.19, 0x938779);
+      else clip(1.24, -0.12, 0, 0, 0, 0x938779);
+    }
+    fittings.instanceMatrix.needsUpdate = true;
+    lastSleeper = start;
   }
   for (let s = -50; s < 8220; s += 0.67) {
     current = Math.max(0, Math.round(s / 100));
@@ -350,7 +517,7 @@ export function world(data, images, canvas) {
       -0.245,
       0.245,
       0.09,
-      rnd() > 0.42 ? 0x837e73 : 0x756f63,
+      rnd() > 0.42 ? 0xc7bcab : 0xa99a88,
       stone,
     );
   }
@@ -427,9 +594,11 @@ export function world(data, images, canvas) {
       scene.add(chimney);
       beam(V(x, 0, z - 9), V(x, 0, z + 9), 18, 41, 0xae7254, brick);
     }
+  const ripples = tex(images.concrete_wall_004);
+  ripples.repeat.set(25, 55);
   const water = new T.Mesh(
     new T.PlaneGeometry(1800, 290),
-    new T.MeshLambertMaterial({ color: 0x796e54, map: stone }),
+    new T.MeshLambertMaterial({ color: 0x898776, map: ripples }),
   );
   water.rotation.x = -Math.PI / 2;
   water.position.set(-5358, -6, -1631);
@@ -442,6 +611,13 @@ export function world(data, images, canvas) {
     for (let s = first; s < end; s += 4) {
       current = Math.max(0, Math.round(s / 100));
       along(s, s + 4, -3.6, -0.85, 4, 1.74, 0xe0ded8, platform, 4);
+      along(s, s + 4, -1.59, 0.59, 0.08, 0.15, 0x44433c);
+      along(s, s + 4, -2.14, 0.9, 0.34, 0.02, 0xb69d78, stone);
+      along(s, s + 4, -5.45, 0.88, 0.14, 1.2, 0x797a71, stone);
+      if ((s - first) % 8 === 0) {
+        pole(s, -5.4, 2, 1.02, 0.08, 0x393d40);
+        along(s, s + 8, -5.4, 3, 0.08, 0.08, 0x474848);
+      }
       along(s, s + 4, -1.77, 0.9, 0.32, 0.02, 0xf4f1dd);
       along(s, s + 4, -2.42, 0.91, 0.11, 0.015, 0xffcd45);
       if (s < end - 12 || index === 2) {
@@ -456,7 +632,8 @@ export function world(data, images, canvas) {
         }
       }
       if (rnd() < 0.65 && index !== 2 && s < stop + 17) {
-        const p = at(s, -2.88 - rnd() * 0.9, 0.92),
+        const waiting = -3.03 - rnd() * 0.52,
+          p = at(s, waiting, 0.92),
           person = new T.Group();
         const coat = [0x26333a, 0x453a31, 0x7b3d39, 0x536676, 0x907759][
           Math.floor(rnd() * 5)
@@ -483,7 +660,7 @@ export function world(data, images, canvas) {
         person.scale.setScalar(0.94 + rnd() * 0.14);
         person.position.copy(p);
         scene.add(person);
-        passengers.push({ person, index, r: rnd(), s, p });
+        passengers.push({ person, index, r: rnd(), s, waiting });
       }
     }
     current = Math.round(stop / 100);
@@ -551,22 +728,21 @@ export function world(data, images, canvas) {
   }
   return (run) => {
     const s = run.s;
+    updateFittings(s);
     for (const [k, b] of blocks)
       for (const obj of b.objects)
         obj.visible = k * 100 > s - 180 && k * 100 < s + 770;
-    for (const { person, index, r, p, s: loc } of passengers) {
-      let progress =
-        index === run.stop && run.doors !== "closed"
-          ? 1 - run.timer / run.target[3]
-          : 0;
+    for (const { person, index, r, waiting, s: loc } of passengers) {
+      const offset = passengerOffset(
+        waiting,
+        r,
+        index === run.stop ? run.doors : "closed",
+        run.timer,
+        run.target[3],
+      );
       person.visible =
-        loc > s - 90 && loc < s + 220 && index >= run.stop && progress < r;
-      person.position
-        .copy(p)
-        .addScaledVector(
-          at(loc, 0, 0.92).sub(p),
-          Math.max(0, 1 - (r - progress) * 8),
-        );
+        loc > s - 90 && loc < s + 220 && index >= run.stop && offset !== null;
+      if (person.visible) person.position.copy(at(loc, offset, 0.92));
     }
     const dark = tunnels.some(([a, b]) => s > a && s < b);
     scene.fog.density = dark ? 0.005 : 0.00255;

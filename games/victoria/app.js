@@ -274,6 +274,8 @@ function update() {
     "rotate(" + (-135 + (Math.min(v, 80) * 270) / 80) + ")",
   );
   text("limit", String(r.limit));
+  text("lineSpeed", r.limit + " mph");
+  el("lineSpeed").classList.toggle("alert", over);
   text("station", r.target[0]);
   text("next", at ? "PLATFORM " + r.target[2] : "NEXT STOP");
   text("distance", d < 0 ? dist(-d) + " past" : dist(d));
@@ -404,14 +406,22 @@ function frame(now) {
 async function init() {
   const route = fetch("./route.json").then((res) => res.json());
   await Promise.all(
-    ["london", "skyp", "gravel", "red_brick_03", "concrete_wall_004"].map(
-      async (key) => {
-        const img = new Image();
-        img.src = "./" + key + ".webp";
-        await img.decode();
-        images[key] = img;
-      },
-    ),
+    [
+      "roof_slates_02",
+      "brown_brick_02",
+      "concrete_tile_facade",
+      "leafy_grass",
+      "london",
+      "skyp",
+      "gravel",
+      "red_brick_03",
+      "concrete_wall_004",
+    ].map(async (key) => {
+      const img = new Image();
+      img.src = "./" + key + ".webp";
+      await img.decode();
+      images[key] = img;
+    }),
   );
   data = await route;
   chart();
