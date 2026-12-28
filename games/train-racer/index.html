@@ -465,14 +465,92 @@
       }
     }
     #pad.on-rails button:is([data-key="KeyA"], [data-key="KeyD"]) {
-      background: #475057cc;
-      border-color: #ffffff42;
-      box-shadow: none;
-      filter: none;
-      transform: none;
+      border-color: #ffcf69;
     }
     #pad.on-rails button:is([data-key="KeyA"], [data-key="KeyD"])::before {
-      border-right-color: #b2bbc0;
+      border-right-color: #ffcf69;
+    }
+    #hud[hidden] ~ #balance {
+      display: none;
+    }
+    #balance {
+      position: absolute;
+      top: max(82px, 18vh);
+      left: 3vw;
+      width: clamp(158px, 18vw, 208px);
+      background: #082538ed;
+      border-radius: 10px;
+      padding: 9px 13px;
+      pointer-events: none;
+      font-size: clamp(15px, 1.7vw, 20px);
+      --accent: #ffc443;
+    }
+    #balance.scoring {
+      --accent: #64f0bf;
+    }
+    #balance.airborne {
+      --accent: #71eaff;
+    }
+    #balance header {
+      display: flex;
+      justify-content: space-between;
+    }
+    #stunt,
+    #stuntResult {
+      color: var(--accent, #64f0bf);
+    }
+    #points {
+      color: white;
+      font-variant-numeric: tabular-nums;
+    }
+    #rockHint {
+      font-size: 0.85em;
+      color: #d6ecf5;
+      text-align: center;
+    }
+    #stuntResult {
+      font-size: 18px;
+      margin-top: 6px;
+    }
+    #beam {
+      position: relative;
+      height: 6px;
+      margin: 9px 0 7px;
+      border-radius: 4px;
+      background: linear-gradient(
+        to right,
+        var(--accent) calc(50% - var(--edge)),
+        #486479 calc(50% - var(--edge)) 49%,
+        #adc5cf 49% 51%,
+        #486479 51% calc(50% + var(--edge)),
+        var(--accent) calc(50% + var(--edge))
+      );
+    }
+    #needle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      height: 16px;
+      width: 7px;
+      border: 1px solid #0c2a3d;
+      background: white;
+      border-radius: 3px;
+    }
+    .mobile #balance {
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(43vw, 184px);
+      font-size: 15px;
+      top: max(100px, 18vh);
+      padding: 6px 10px;
+    }
+    @media (orientation: landscape) {
+      .mobile #balance {
+        top: auto;
+        bottom: 4vh;
+        width: min(34vw, 184px);
+      }
     }
     #finish {
       position: absolute;
@@ -587,6 +665,7 @@
         <div id="lapTime"></div>
         <div id="award"></div>
         <div id="delta"></div>
+        <div id="stuntResult"></div>
         <button id="retry">TRY AGAIN ›</button><button id="home">Menu</button>
       </section>
       <section>
@@ -634,11 +713,16 @@
     <b id="clock"></b><b id="gate"></b><b id="speed"></b>
   </div>
   <div id="notice"></div>
+  <section id="balance" aria-label="Two-wheel balance" hidden>
+    <header><span id="stunt"></span><span id="points"></span></header>
+    <div id="beam"><div id="needle"></div></div>
+    <div id="rockHint"></div>
+  </section>
   <div id="pad">
     <section class="left">
       <button data-key="Space">HOP</button
-      ><button data-key="KeyA" aria-label="Steer left"></button
-      ><button data-key="KeyD" aria-label="Steer right"></button>
+      ><button data-key="KeyA" aria-label="Steer or lean left"></button
+      ><button data-key="KeyD" aria-label="Steer or lean right"></button>
     </section>
     <section class="right">
       <button data-key="KeyS">BRAKE</button><button data-key="KeyW">GO</button>
@@ -651,8 +735,8 @@
     </section>
   </div>
   <footer>
-    <span>W / ↑</span> Power　<span>S / ↓</span> Brake　<span>A D</span> Steer
-    off track　<span>SPACE</span> Hop　<span>Backspace</span> Recover　<span
+    <span>W / ↑</span> Power　<span>S / ↓</span> Brake　<span>A D / ← →</span>
+    Rock or steer　<span>SPACE</span> Hop　<span>Backspace</span> Recover　<span
       >R</span
     >
     Restart　<span>Esc</span> Menu　<span>H</span> Whistle

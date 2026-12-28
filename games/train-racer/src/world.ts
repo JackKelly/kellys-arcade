@@ -698,6 +698,21 @@ export function place(o: T.Object3D, p: Pose) {
   const { height, rotation } = trackFrame(p);
   o.position.set(p.x, p.y + height, p.z);
   o.rotation.copy(rotation);
+  // Rotate around the loaded wheels in the already banked track frame.
+  const lean = p.lean ?? 0;
+  const pivot = Math.sign(lean) * 1.22;
+  if (lean) {
+    o.translateX(pivot).translateY(0.29);
+    o.rotateZ(-lean);
+    o.translateY(-0.29).translateX(-pivot);
+  }
+  // Counter-rotate the flat shadow so it stays on the track during a stunt.
+  const shadow = o.children.at(-1);
+  if (shadow) {
+    shadow.rotation.z = lean;
+    shadow.position.set(pivot, 0.29, 0);
+    shadow.translateX(-pivot).translateY(0.055 - 0.29 - p.y);
+  }
 }
 export function title() {
   if (peckham) {

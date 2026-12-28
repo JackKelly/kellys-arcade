@@ -7,6 +7,7 @@ import {
   slope,
   smooth,
 } from "./course";
+import { Rock } from "./rock";
 import { treeRebound } from "./obstacles";
 import { CatmullRomCurve3, Vector3 } from "three";
 export const config = {
@@ -94,6 +95,7 @@ export type Pose = {
   a: number;
   y: number;
   roll?: number;
+  lean?: number;
 };
 export function rail(s: number): Pose {
   const t = wrap(s) / length,
@@ -120,6 +122,7 @@ export function expressPose(s: number, amount = 1) {
   return p;
 }
 export class Race {
+  readonly rock = new Rock();
   express = false;
   switching = false;
   get canSwitch() {
@@ -160,12 +163,19 @@ export class Race {
   splits: number[] = [];
   history: Pose[] = [];
   respawn() {
+    this.rock.reset();
     this.blockedDirection = 0;
     this.express = this.switching = false;
     this.s = this.cp ? marks[this.cp - 1] : 0;
     this.p = rail(this.s);
     this.free = false;
     this.settling = this.derailDelay = this.v = this.vy = this.cool = 0;
+  }
+  rockOnRails(steer: number) {
+    this.rock.step(steer, this.v, config.dt, config.gravity);
+    if (this.rock.angle) this.p.lean = this.rock.angle;
+    else delete this.p.lean;
+    this.p.y = this.rock.height;
   }
   step(throttle: number, steer = 0, hop = false) {
     if (this.cp === 5) return;
@@ -175,7 +185,7 @@ export class Race {
     this.collision = undefined;
     this.missed = Math.max(0, this.missed - h);
     this.cool = Math.max(0, this.cool - h);
-    hop = hop && !this.cool;
+    hop = hop && !this.cool && !this.rock.height;
     // A rebound can exceed either gear's limit. Let it coast down without
     // letting the motor add even more speed in the same direction.
     const rebounding = this.v < -c.reverseSpeed || this.v > c.speed;
@@ -202,6 +212,7 @@ export class Race {
     if (!this.free && !this.settling && (hop || this.v > limit(this.s))) {
       this.switching =
         hop && this.canSwitch && steer === (this.express ? -1 : 1);
+      this.rock.reset();
       this.free = true;
       if (!hop) this.v *= config.crashRetention;
       this.derailDelay = hop ? 0 : c.crashDelay;
@@ -221,6 +232,7 @@ export class Race {
       this.p.z += this.offset.z * remaining;
       this.p.a += this.offset.a * remaining;
       this.p.roll = (this.p.roll ?? 0) + this.offset.roll * remaining;
+      if (!this.settling) this.rockOnRails(steer);
     } else if (this.switching) {
       // Guide only the locomotive. The coupled coaches follow under physics.
       this.s += this.v * h;
@@ -240,6 +252,8 @@ export class Race {
     } else {
       const p = this.p;
       // Release the engine gradually from the bank during a hop or crash.
+      if (p.lean)
+        p.lean = Math.sign(p.lean) * Math.max(0, Math.abs(p.lean) - 1.8 * h);
       const roll = p.roll ?? 0;
       p.roll = Math.sign(roll) * Math.max(0, Math.abs(roll) - 1.55 * h);
       if (this.blockedDirection * throttle < 0) this.blockedDirection = 0;

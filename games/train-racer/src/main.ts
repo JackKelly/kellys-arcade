@@ -1,5 +1,11 @@
 import { controls, held, releaseAll, mobile } from "./touch";
-import { personal, opponent as best, saveLap, standings } from "./family";
+import {
+  personal,
+  opponent as best,
+  saveLap,
+  saveBalance,
+  standings,
+} from "./family";
 import {
   courseName,
   peckham,
@@ -23,6 +29,7 @@ import {
 } from "./effects";
 import "@fontsource/barlow-condensed/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
+import { edge, maxLean } from "./rock";
 import { Race, warning, config } from "./race";
 import {
   animateScenery,
@@ -105,6 +112,9 @@ function results(ticks: number, prior?: number) {
     "Finished";
   el("resultTitle").textContent = self.name + " · " + courseName;
   el("lapTime").textContent = time(ticks);
+  const score = race.rock.points;
+  el("stuntResult").textContent =
+    "Two wheels  " + score + " pts  ·  Best " + saveBalance(score);
   el("award").textContent =
     medal +
     (prior === undefined
@@ -239,10 +249,17 @@ function tick() {
     ? -1
     : down("KeyW", "ArrowUp") - down("KeyS", "ArrowDown");
   if (gas) running = true;
-  if (!running) return;
+  const steer = down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft");
+  if (!running) {
+    // Practise before the start without starting the clock or scoring.
+    if (!race.ticks) race.rockOnRails(steer);
+    return;
+  }
+  const inAir = race.rock.height > 0;
   const old = race.cp;
   const wasFree = race.free;
-  race.step(gas, down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft"), jump);
+  race.step(gas, steer, jump);
+  if (inAir && !race.rock.height && !race.free) impact();
   stepScenery();
   if (race.collision === "tree") {
     // Don't replay the crash on every tiny bounce under sustained throttle.
@@ -289,16 +306,45 @@ function tick() {
     }
   }
 }
+const meter = el("balance");
+meter.style.setProperty("--edge", (50 * edge) / maxLean + "%");
+function balanceMeter() {
+  const { angle, height, scoring, points } = race.rock;
+  const airborne = height > 0;
+  meter.hidden = race.free || race.settling > 0;
+  if (meter.hidden) return;
+  meter.classList.toggle("scoring", scoring);
+  meter.classList.toggle("airborne", airborne);
+  el("needle").style.left = 50 + (50 * angle) / maxLean + "%";
+  el("stunt").textContent = airborne
+    ? "AIRTIME"
+    : scoring
+      ? "TWO WHEELS"
+      : "ROCK";
+  el("points").textContent = points + " PTS";
+  el("rockHint").textContent = airborne
+    ? "Landing on the rails"
+    : scoring
+      ? "Hold to score · Switch for air"
+      : Math.abs(angle) >= edge
+        ? "Drive to score"
+        : "Switch sides every second";
+}
 function draw() {
   const { p, v, s, free, ticks } = race;
-  el("pad").classList.toggle("on-rails", !free && !race.canSwitch);
+  el("pad").classList.toggle("on-rails", !free);
+  balanceMeter();
   place(cars[0], p);
   for (let i = 1; i < 3; i++) {
     const car = cars[i],
       body = wagons?.coaches[i - 1];
     car.children[car.children.length - 1].visible = !body;
-    if (!body) place(car, race.track(s - 7.4 * i));
-    else {
+    if (!body) {
+      const coach = race.track(s - 7.4 * i);
+      coach.lean = p.lean;
+      coach.y = p.y;
+      place(car, coach);
+    } else {
       const q = body.quaternion,
         b = body.position;
       car.quaternion.set(q.x, q.y, q.z, q.w);
@@ -420,7 +466,7 @@ function frame(now: number) {
   effects(
     dt,
     running ? Math.abs(race.v) : 0,
-    active && !race.free,
+    active && !race.free && !race.rock.height,
     level === "urgent" ? 2 : level === "danger" || braking ? 1 : 0,
   );
   animateScenery(now / 1000);
