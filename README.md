@@ -2,7 +2,9 @@
 
 One family arcade, one folder per game. Start with **Alpine Express**, a keyboard time trial through the mountains.
 
-Hold W to start. Brake with S before the sharp bend. Space jumps. Steer with A and D off the rails and line up with the track to snap back on. Pass all four gates in order and cross the chequered line. Backspace returns you to the last gate with the clock running. R resets the lap. Esc returns to the menu. H blows the whistle. M or the sound button toggles audio.
+Hold W to start. Brake with S before the sharp bend. Space jumps. Steer with A and D off the rails and line up with the track to snap back on. Pass all four stations in order and cross the finish line. Backspace returns you to the last station with the clock running. R resets the lap. Esc returns to the menu. H blows the whistle. M or the sound button toggles audio.
+
+Off the rails, watch the trunks. Pale, thin saplings bounce you back up to 40% faster. Aim between two to chain boosts up to 450 km/h. Wider trunks absorb more speed. The thickest stop you completely. Hold S or Brake to reverse away after a head-on hit.
 
 ## Build together
 

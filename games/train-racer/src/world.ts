@@ -26,7 +26,7 @@ const ink = 0x192d42,
   red = config.paint,
   gold = 0xffbe25,
   white = 0xfff5cd;
-import { Obstacles } from "./obstacles";
+import { Obstacles, treeRebound } from "./obstacles";
 export const obstacles = new Obstacles();
 const falling: { age: number; apply: (t: number) => void }[] = [];
 export function resetScenery() {
@@ -275,6 +275,50 @@ function ribbon(
     );
   }
 }
+// Reuse each tree's seeded size, keeping every course layout repeatable.
+// Pale saplings boost speed. Broad, dark trunks stop the engine.
+function trunk(
+  x: number,
+  z: number,
+  base: number,
+  height: number,
+  size: number,
+  visible: number,
+) {
+  const radius = Math.max(0.08, Math.min(1.2, (size - 6) / 8));
+  const bounce = treeRebound(radius);
+  const boost = bounce > 1;
+  const bark = boost ? 0xffd58a : bounce === 0 ? 0x43261f : 0x774733;
+  obstacles.add("tree", x, z, radius, radius, height);
+  shape(
+    scene,
+    bark,
+    x,
+    base + visible / 2 - 0.2,
+    z,
+    2 * radius,
+    visible + 0.4,
+    2 * radius,
+  );
+  return boost ? 0x9cda46 : bounce === 0 ? 0x135448 : undefined;
+}
+function pine(x: number, z: number, h: number, foliage: number) {
+  const ground = altitude(z);
+  const tint = trunk(x, z, ground, h, h, h * 0.52);
+  const width = h * 0.48;
+  shape(scene, 0x106150, x, ground + h * 0.52, z, width, h * 0.56, width, cone);
+  shape(
+    scene,
+    tint ?? foliage,
+    x,
+    ground + h * 0.79,
+    z,
+    width * 0.8,
+    h * 0.54,
+    width * 0.8,
+    cone,
+  );
+}
 // Load only the selected landscape.
 if (peckham) london();
 else {
@@ -325,30 +369,7 @@ else {
       continue;
     const h = 3 + rand() * 14,
       ground = altitude(z);
-    obstacles.add("tree", x, z, 0.4, 0.4, h);
-    shape(scene, 0x704434, x, ground + h * 0.16, z, 0.6, h * 0.32, 0.6);
-    shape(
-      scene,
-      0x106150,
-      x,
-      ground + h * 0.46,
-      z,
-      h * 0.54,
-      h * 0.68,
-      h * 0.54,
-      cone,
-    );
-    shape(
-      scene,
-      i % 2 ? 0x219060 : 0x287860,
-      x,
-      ground + h * 0.75,
-      z,
-      h * 0.42,
-      h * 0.62,
-      h * 0.42,
-      cone,
-    );
+    pine(x, z, h, i % 2 ? 0x219060 : 0x287860);
     shape(
       scene,
       0x739d48,
@@ -394,31 +415,7 @@ else {
         (x > 610 && x < 700 && z > -230)
       )
         continue;
-      const y = altitude(z),
-        h = rand() * 12 + 6;
-      obstacles.add("tree", x, z, 0.6, 0.6, h);
-      shape(
-        scene,
-        0x174d43,
-        x,
-        y + h * 0.35,
-        z,
-        h * 0.62,
-        h * 0.84,
-        h * 0.62,
-        cone,
-      );
-      shape(
-        scene,
-        0x337957,
-        x,
-        y + h * 0.72,
-        z,
-        h * 0.47,
-        h * 0.69,
-        h * 0.47,
-        cone,
-      );
+      pine(x, z, rand() * 12 + 6, 0x337957);
     }
     for (let i = 0; i < 120; i++) {
       const x = rand() * 540 - 270,
@@ -761,16 +758,25 @@ function london() {
             tz = z + rand() * 39 - 20;
           if (near.some((p) => (p.x - tx) ** 2 + (p.z - tz) ** 2 < 15 ** 2))
             continue;
-          obstacles.add("tree", tx, tz, 1, 1, 5);
-          block(0x634338, tx, -4, tz, 1, 8, 1);
-          block(
-            rand() < 0.5 ? 0x419568 : 0x91b542,
+          const foliage = rand() < 0.5 ? 0x419568 : 0x91b542;
+          const size = rand();
+          const width = 4 + 5 * size;
+          const tint = trunk(
             tx,
-            rand() * 4,
             tz,
-            8,
-            10,
-            8,
+            altitude(tz) - 8,
+            5,
+            4 + 14 * size,
+            12 + size * 2,
+          );
+          block(
+            tint ?? foliage,
+            tx,
+            4 + 2 * size,
+            tz,
+            width,
+            width,
+            width,
             ball,
           );
         }

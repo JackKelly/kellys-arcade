@@ -1,5 +1,9 @@
 import type { Pose } from "./race";
 export type Kind = "tree" | "house" | "post";
+// Tree hitboxes use the same half-width as the visible trunk.
+export function treeRebound(radius: number) {
+  return Math.max(0, Math.min(1.4, 1.5 - radius * 1.25));
+}
 export class Obstacles {
   private cells = new Map<
     string,
@@ -71,12 +75,13 @@ export class Obstacles {
   }
   hit(p: Pose, v: number) {
     if (!v) return;
-    if (this.touchesTree(p)) return "tree";
+    const tree = this.contact(p, true);
+    if (tree) return tree;
     const item = this.contact(p, false);
     if (!item) return;
     item.down = true;
     this.fallen.push(item);
     item.fall?.(p.a + (v < 0 ? Math.PI : 0));
-    return item.kind;
+    return item;
   }
 }

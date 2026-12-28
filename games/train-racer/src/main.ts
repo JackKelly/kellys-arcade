@@ -244,8 +244,18 @@ function tick() {
   const wasFree = race.free;
   race.step(gas, down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft"), jump);
   stepScenery();
-  if (race.collision === "tree") derail();
-  else if (race.collision) impact();
+  if (race.collision === "tree") {
+    // Don't replay the crash on every tiny bounce under sustained throttle.
+    if (Math.abs(race.treeImpact) > 2) {
+      derail();
+      const percent = Math.round(Math.abs(race.v / race.treeImpact) * 100);
+      message =
+        percent > 100
+          ? "TREE BOOST  +" + (percent - 100) + "%"
+          : "REBOUND  " + percent + "%";
+      until = race.blockedDirection ? 0 : race.ticks + 42;
+    }
+  } else if (race.collision) impact();
   if (race.free) {
     if (!wasFree) {
       wagons = new Wagons(race, race.derailDelay > 0);
@@ -333,18 +343,29 @@ function draw() {
   el("speed").className = level;
   const danger = level === "danger" || level === "urgent";
   notice.style.color = danger ? "#ffcc33" : "white";
-  notice.textContent = !running
-    ? mobile
-      ? "HOLD GO TO START"
-      : "HOLD W TO GO"
-    : race.blockedDirection
-      ? race.blockedDirection > 0
+  if (running && race.blockedDirection) {
+    notice.textContent =
+      race.blockedDirection > 0
         ? mobile
           ? "HOLD BRAKE TO REVERSE"
           : "HOLD S / ↓ TO REVERSE"
         : mobile
           ? "HOLD GO TO MOVE FORWARD"
-          : "HOLD W / ↑ TO MOVE FORWARD"
+          : "HOLD W / ↑ TO MOVE FORWARD";
+    return;
+  }
+  if (running && free && ticks < until) {
+    notice.textContent = message;
+    return;
+  }
+  notice.textContent = !running
+    ? mobile
+      ? "HOLD GO TO START"
+      : "HOLD W TO GO"
+    : free && v < -config.reverseSpeed
+      ? mobile
+        ? "REBOUND · HOLD GO TO SLOW"
+        : "REBOUND · HOLD W / ↑ TO SLOW"
       : race.switching
         ? "SWITCHING TRACKS"
         : race.canSwitch && !race.express
@@ -387,7 +408,7 @@ function frame(now: number) {
     acc -= config.dt;
   }
   if (active) {
-    const speed = Math.min(1, Math.max(0, race.v / config.speed));
+    const speed = Math.min(1, Math.abs(race.v) / config.speed);
     const target = baseFov + (reduced.matches ? 0 : 21 * speed ** 2);
     camera.fov += (target - camera.fov) * (1 - Math.exp(-5 * dt));
     camera.updateProjectionMatrix();

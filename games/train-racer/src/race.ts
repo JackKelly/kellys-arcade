@@ -7,10 +7,13 @@ import {
   slope,
   smooth,
 } from "./course";
+import { treeRebound } from "./obstacles";
 import { CatmullRomCurve3, Vector3 } from "three";
 export const config = {
   paint: 0xe32d20,
   speed: 300 / 3.6,
+  reverseSpeed: 12,
+  maxRebound: 450 / 3.6,
   thrust: 16,
   brake: 32,
   grip: 35,
@@ -144,9 +147,9 @@ export class Race {
     return t * t * (3 - 2 * t);
   }
   constructor(private scenery?: import("./obstacles").Obstacles) {}
-  // +1 for a tree ahead, -1 for a tree behind. Only driving away releases it.
-  blockedDirection = 0;
   collision?: import("./obstacles").Kind;
+  treeImpact = 0;
+  blockedDirection = 0;
   missed = 0;
   cool = 0;
   ticks = 0;
@@ -170,10 +173,14 @@ export class Race {
     this.missed = Math.max(0, this.missed - h);
     this.cool = Math.max(0, this.cool - h);
     hop = hop && !this.cool;
+    // A rebound can exceed either gear's limit. Let it coast down without
+    // letting the motor add even more speed in the same direction.
+    const rebounding = this.v < -c.reverseSpeed || this.v > c.speed;
+    if (rebounding && throttle * this.v > 0) throttle = 0;
     this.v = Math.max(
-      -12,
+      Math.min(-c.reverseSpeed, this.v),
       Math.min(
-        c.speed,
+        Math.max(c.speed, this.v),
         this.v +
           h *
             (throttle *
@@ -182,7 +189,8 @@ export class Race {
                 : throttle < 0
                   ? c.brake
                   : c.thrust) -
-              this.v * (this.free && !this.switching ? 0.28 : 0.034) -
+              this.v *
+                (rebounding || (this.free && !this.switching) ? 0.28 : 0.034) -
               (adventure ? 24 : 8) * slope(this.p.z) * Math.cos(this.p.a)),
       ),
     );
@@ -236,7 +244,7 @@ export class Race {
       }
       const { x, z, a } = p;
       p.a += steer * h * (p.y > 0 ? 1 : 1.95);
-      // Ignore a turn into the trunk so the player can still back out.
+      // Steering alone cannot push the train inside a trunk.
       if (steer && this.scenery?.touchesTree(p)) p.a = a;
       const dx = Math.sin(p.a) * this.v * h;
       const dz = -Math.cos(p.a) * this.v * h;
@@ -244,10 +252,10 @@ export class Race {
       p.z += dz;
       this.vy -= c.gravity * h;
       p.y = Math.max(0, p.y + this.vy * h);
-      this.collision = this.scenery?.hit(p, this.v);
-      if (this.collision === "tree") {
-        // Find the last clear point of this step, even at 300 km/h.
-        // The next reverse step must start outside the trunk.
+      const hit = this.scenery?.hit(p, this.v);
+      this.collision = hit?.kind;
+      if (hit?.kind === "tree") {
+        // Find the last clear point before contact, even at full speed.
         let clear = 0,
           blocked = 1;
         for (let i = 0; i < 8; i++) {
@@ -257,15 +265,32 @@ export class Race {
           if (this.scenery!.touchesTree(p)) blocked = t;
           else clear = t;
         }
-        p.x = x + dx * clear;
-        p.z = z + dz * clear;
-        this.blockedDirection = Math.sign(this.v);
-        this.v = this.vy = 0;
+        this.treeImpact = this.v;
+        const speed = Math.min(
+          c.maxRebound,
+          Math.abs(this.v) * treeRebound(hit.w),
+        );
+        if (!speed) this.blockedDirection = Math.sign(this.v);
+        this.v = speed ? -Math.sign(this.v) * speed : 0;
+        // Only the unused part of this tick travels at the new speed.
+        const reflected = clear + ((1 - clear) * this.v) / this.treeImpact;
+        p.x = x + dx * reflected;
+        p.z = z + dz * reflected;
+        if (this.scenery!.touchesTree(p)) {
+          // A second trunk is immediately behind us. Stay at the clear point.
+          p.x = x + dx * clear;
+          p.z = z + dz * clear;
+        }
       } else if (this.collision)
         this.v *= this.collision === "house" ? 0.72 : 0.97;
       // Give an overspeed derailment time to leave the bend.
       this.derailDelay = Math.max(0, this.derailDelay - h);
-      if (!this.blockedDirection && !p.y && !this.derailDelay) {
+      if (
+        !this.blockedDirection &&
+        this.collision !== "tree" &&
+        !p.y &&
+        !this.derailDelay
+      ) {
         let best = c.capture,
           nearest = -1,
           onExpress = false;
