@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { Race, rail, samples, limit, warning } from "./race";
-import { edge, maxLean } from "./rock";
+import { Race, rail, samples, limit, approach } from "./race";
+import { edge, maxLean, cornerFactor } from "./rock";
 
 function drive(r: Race, frames: number, direction: number) {
   for (let i = 0; i < frames; i++) r.step(r.v < 22 ? 1 : 0, direction);
@@ -12,7 +12,7 @@ it.each([-1, 1])("tilts gently with a single held direction %i", (side) => {
     r.step(0, side);
     expect((r.p.lean ?? 0) * side).toBeGreaterThan(0);
     expect(Math.abs(r.rock.angle)).toBeLessThan(edge);
-    expect(r.rock.cornerFactor).toBe(1);
+    expect(cornerFactor(r.rock.cornerLean, side)).toBeGreaterThan(1);
     expect(r.p.y).toBe(0);
   }
   expect(r.rock.points).toBe(0);
@@ -87,7 +87,8 @@ it("can finish an entire lap balanced without changing the lap time", () => {
   const stunt = new Race(),
     normal = new Race();
   for (let i = 0; i < 4000 && stunt.cp < 5; i++) {
-    const gas = normal.v < 24 ? 1 : -1;
+    // Even an outward lean on the tightest bend allows 22 m/s.
+    const gas = normal.v < 21 ? 1 : -1;
     normal.step(gas);
     stunt.step(gas, i < 60 ? 1 : -1);
   }
@@ -96,36 +97,58 @@ it("can finish an entire lap balanced without changing the lap time", () => {
   expect(stunt.rock.points).toBeGreaterThan(3000);
 });
 
-it.each([-1, 1])(
-  "warns and derails on a bend only when balanced on side %i",
-  (side) => {
+// The right turn at Timber Mill and the following left-hand bend.
+it.each([
+  [470, 1],
+  [605, -1],
+])("rewards leaning into the bend at %i m", (bend, inside) => {
+  function run(speed: number, side: number) {
     const r = new Race();
-    const flat = new Race();
-    const released = new Race();
-    for (let i = 0; i < 240; i++) {
-      r.rockOnRails(i < 60 ? -side : side);
-      released.rockOnRails(i < 60 ? -side : side);
-    }
-    expect(r.rock.cornerFactor).toBeCloseTo(0.75, 2);
-    const bend = samples.findIndex((_, i) => limit(i) < 37);
-    for (const train of [r, flat, released]) {
-      train.s = bend - 35;
-      train.p = rail(train.s);
-      train.v = 31;
-    }
-    expect(warning(r.s, r.v)).toBe("");
-    expect(warning(r.s, r.v, r.rock.cornerFactor)).not.toBe("");
-    for (let i = 0; i < 100 && !r.free; i++) {
-      r.step(0, side);
-      flat.step(0);
-      released.step(0);
-    }
-    expect(flat.free).toBe(false);
-    expect(released.free).toBe(false);
-    expect(r.free).toBe(true);
-    expect(r.failure).toBe("lean");
-    r.respawn();
-    expect(r.failure).toBeUndefined();
-    expect(r.rock.cornerFactor).toBe(1);
-  },
-);
+    for (let i = 0; i < 240; i++) r.rockOnRails(i < 60 ? -side : side);
+    r.s = bend - 25;
+    r.p = rail(r.s);
+    r.v = speed;
+    const hint = approach(r.s, speed, r.rock.cornerLean);
+    expect(hint.direction).toBe(inside);
+    for (let i = 0; i < 200 && !r.free && r.s < bend + 25; i++)
+      r.step(r.v < speed ? 1 : 0, side);
+    if (!r.free) expect(r.s).toBeGreaterThanOrEqual(bend + 25);
+    return { level: hint.level, failure: r.failure };
+  }
+  const fast = limit(bend) * 1.08;
+  expect(run(fast, 0).failure).toBe("speed");
+  expect(run(fast, inside)).toEqual({ level: "", failure: undefined });
+  expect(run(31, 0)).toEqual({ level: "", failure: undefined });
+  expect(run(31, -inside)).toEqual({ level: "urgent", failure: "lean" });
+  expect(run(limit(bend) * 1.24, inside).failure).toBe("speed");
+});
+
+it("changes the advice before the second half of an S-bend", () => {
+  const right = maxLean;
+  expect(limit(470, right)).toBeCloseTo(limit(470) * 1.2);
+  expect(limit(605, right)).toBeCloseTo(limit(605) * 0.65);
+  expect(approach(470, 31, right).direction).toBe(1);
+  expect(approach(490, 31, right)).toMatchObject({
+    direction: -1,
+    level: "caution",
+  });
+  expect(approach(524, 31, -right).level).toBe("");
+  expect(cornerFactor(right, 0)).toBe(1);
+});
+
+it("can follow the meter through both halves of the Timber Mill S-bend", () => {
+  const train = new Race();
+  for (let i = 0; i < 240; i++) train.rockOnRails(i < 60 ? -1 : 1);
+  train.s = 441;
+  train.p = rail(train.s);
+  train.v = 39;
+  const cues: number[] = [];
+  for (let i = 0; i < 350 && train.s < 630; i++) {
+    const { direction } = approach(train.s, train.v, train.rock.cornerLean);
+    if (cues.at(-1) !== direction) cues.push(direction);
+    train.step(train.v < 39 ? 1 : 0, direction);
+    expect(train.free).toBe(false);
+  }
+  expect(cues).toEqual([1, -1]);
+  expect(train.s).toBeGreaterThanOrEqual(630);
+});

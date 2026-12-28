@@ -4,7 +4,7 @@ One family arcade, one folder per game. Start with **Alpine Express**, a keyboar
 
 Hold W to start. Brake with S before the sharp bend. Space jumps. Steer with A and D off the rails and line up with the track to snap back on. Pass all four stations in order and cross the finish line. Backspace returns you to the last station with the clock running. R resets the lap. Esc returns to the menu. H blows the whistle. M or the sound button toggles audio.
 
-On the rails, alternate left and right about once a second with A and D, the arrow keys or the touch arrows. When the balance meter turns green, hold that side to ride on two wheels for 100 points per second. Ease off the arrows before bends. Balancing on two wheels cuts safe corner speed by a quarter. Keep switching on a straight for a short jump. Finish a lap to save your best two-wheel score for that course separately from your fastest time.
+On the rails, alternate left and right about once a second with A and D, the arrow keys or the touch arrows. When the meter says TWO WHEELS, hold that side to ride on two wheels for 100 points per second. Lean towards the green end of the meter as a bend approaches. A full inward lean raises safe corner speed by 20%. Leaning out can cut it by 35%. Switch sides for the second half of an S-bend. Keep switching on a straight for a short jump. Finish a lap to save your best two-wheel score for that course separately from your fastest time.
 
 Off the rails, watch the trunks. Pale, thin saplings bounce you back up to 40% faster. Aim between two to chain boosts up to 450 km/h. Wider trunks absorb more speed. The thickest stop you completely. Hold S or Brake to reverse away after a head-on hit.
 

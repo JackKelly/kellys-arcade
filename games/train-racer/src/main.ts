@@ -29,8 +29,8 @@ import {
 } from "./effects";
 import "@fontsource/barlow-condensed/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
-import { edge, maxLean } from "./rock";
-import { Race, warning, config, type Failure } from "./race";
+import { edge, maxLean, cornerFactor } from "./rock";
+import { Race, approach, config, type Failure } from "./race";
 import {
   animateScenery,
   obstacles,
@@ -51,7 +51,7 @@ const tips: Record<Failure, string> = {
   slow: "JUMP SHORT · GO FASTER",
   bridge: "OFF BRIDGE · JUMP STRAIGHT",
   speed: "TOO FAST · BRAKE EARLIER",
-  lean: "TIPPED OVER · LEVEL OUT",
+  lean: "TIPPED · LEAN INTO BEND",
 };
 const target = new Object3D();
 let wide = 0;
@@ -317,13 +317,22 @@ function tick() {
 }
 const meter = el("balance");
 meter.style.setProperty("--edge", (50 * edge) / maxLean + "%");
-function balanceMeter() {
+function bendHint(direction: number, angle: number) {
+  const change = Math.round((cornerFactor(angle, direction) - 1) * 100);
+  if (change > 0)
+    return (direction > 0 ? "Right" : "Left") + " bend · +" + change + "%";
+  const prompt = direction > 0 ? "Lean right" : "Lean left";
+  return change < 0 ? change + "% · " + prompt : prompt;
+}
+function balanceMeter(direction: number) {
   const { angle, height, scoring, points } = race.rock;
   const airborne = height > 0;
   meter.hidden = race.free || race.settling > 0;
   if (meter.hidden) return;
   meter.classList.toggle("scoring", scoring);
   meter.classList.toggle("airborne", airborne);
+  meter.classList.toggle("left-bend", !airborne && direction < 0);
+  meter.classList.toggle("right-bend", !airborne && direction > 0);
   el("needle").style.left = 50 + (50 * angle) / maxLean + "%";
   el("stunt").textContent = airborne
     ? "AIRTIME"
@@ -333,16 +342,23 @@ function balanceMeter() {
   el("points").textContent = points + " PTS";
   el("rockHint").textContent = airborne
     ? "Landing on the rails"
-    : scoring
-      ? "Hold to score · Switch for air"
-      : Math.abs(angle) >= edge
-        ? "Drive to score"
-        : "Switch sides every second";
+    : direction
+      ? bendHint(direction, angle)
+      : scoring
+        ? "Hold to score · Switch for air"
+        : Math.abs(angle) >= edge
+          ? "Drive to score"
+          : "Switch sides every second";
 }
 function draw() {
   const { p, v, s, free, ticks } = race;
   el("pad").classList.toggle("on-rails", !free);
-  balanceMeter();
+  const {
+    level,
+    direction,
+    target: brakeTarget,
+  } = approach(s, free ? 0 : v, race.rock.cornerLean);
+  balanceMeter(direction);
   place(cars[0], p);
   for (let i = 1; i < 3; i++) {
     const car = cars[i],
@@ -394,16 +410,16 @@ function draw() {
   el("speed").textContent =
     (v < -0.15 ? "R  " : "") + Math.round(Math.abs(v) * 3.6) + " KM/H";
   el("gate").textContent = race.cp >= 4 ? "FINISH" : "STN  " + race.cp + " / 4";
-  const factor = race.rock.cornerFactor;
-  const level = free ? "" : warning(s, v, factor);
   el("speed").className = level;
   const danger = level === "danger" || level === "urgent";
   notice.style.color = danger ? "#ffcc33" : "white";
   const failure = running && !race.blockedDirection && race.failure;
   notice.classList.toggle("tip", !!failure);
-  notice.textContent = failure ? tips[failure] : drivingHint(danger, factor);
+  notice.textContent = failure
+    ? tips[failure]
+    : drivingHint(danger, brakeTarget);
 }
-function drivingHint(danger: boolean, factor: number) {
+function drivingHint(danger: boolean, brakeTarget: number) {
   const { free, v, s, ticks } = race;
   if (!running) return mobile ? "HOLD GO TO START" : "HOLD W TO GO";
   if (race.blockedDirection > 0)
@@ -423,7 +439,8 @@ function drivingHint(danger: boolean, factor: number) {
       return mobile ? "TAP HOP NOW" : "SPACE · HOP NOW";
     return "BROKEN BRIDGE · GET READY";
   }
-  if (danger) return factor < 1 ? "LEVEL OUT · BRAKE" : "BRAKE  ▼  120 KM/H";
+  if (danger)
+    return "BRAKE  ▼  " + Math.floor((brakeTarget * 3.6) / 5) * 5 + " KM/H";
   if (race.canSwitch && !race.express)
     return mobile ? "▶ + HOP · EXPRESS" : "D + SPACE · EXPRESS";
   if (race.express) return "EXPRESS · BOOST";

@@ -7,7 +7,7 @@ import {
   slope,
   smooth,
 } from "./course";
-import { Rock } from "./rock";
+import { Rock, cornerFactor } from "./rock";
 import { treeRebound } from "./obstacles";
 import { CatmullRomCurve3, Vector3 } from "three";
 export const config = {
@@ -103,11 +103,20 @@ export function rail(s: number): Pose {
     d = route.getTangentAt(t);
   return { x: p.x, z: p.z, a: Math.atan2(d.x, -d.z), y: 0, roll: bank(s) };
 }
-export function limit(s: number) {
-  const turn = Math.abs(Math.sin(rail(s + 4).a - rail(s - 4).a)) / 8;
+function bendAt(s: number) {
+  // Use the heading change even where banking fades out near a station.
+  // Sine keeps the sign continuous across the ±π heading wrap.
+  const turn = Math.sin(rail(s + 4).a - rail(s - 4).a) / 8;
   const grip = wrap(s) < length * 0.37 ? 120 : config.grip;
   // A bank supports some lateral acceleration, but overspeed still derails.
-  return Math.max(34, Math.sqrt(grip / turn)) * (1 + 0.21 * Math.abs(bank(s)));
+  const upright =
+    Math.max(34, Math.sqrt(grip / Math.abs(turn))) *
+    (1 + 0.21 * Math.abs(bank(s)));
+  return { direction: Math.sign(turn), upright };
+}
+export function limit(s: number, lean = 0) {
+  const bend = bendAt(s);
+  return bend.upright * cornerFactor(lean, bend.direction);
 }
 export const gates = marks.map(rail);
 export type Failure = "speed" | "lean" | "gap" | "early" | "slow" | "bridge";
@@ -217,10 +226,9 @@ export class Race {
       ),
     );
     const onRails = !this.free && !this.settling;
-    const uprightLimit = onRails ? limit(this.s) : Infinity;
-    if (onRails && (hop || this.v > uprightLimit * this.rock.cornerFactor)) {
+    if (onRails && (hop || this.v > limit(this.s, this.rock.cornerLean))) {
       // Only blame the lean if this speed would have been safe upright.
-      if (!hop) this.fail(this.v > uprightLimit ? "speed" : "lean");
+      if (!hop) this.fail(this.v > limit(this.s) ? "speed" : "lean");
       this.switching =
         hop && this.canSwitch && steer === (this.express ? -1 : 1);
       this.rock.reset();
@@ -404,22 +412,37 @@ export const samples = Array.from({ length }, (_, i) => rail(i));
 const expressSamples = peckham
   ? Array.from({ length: 280 }, (_, i) => expressPose(i))
   : [];
-const limits = samples.map((_, i) => limit(i));
-export function warning(s: number, v: number, cornerFactor = 1) {
-  if (v <= 0) return "";
-  // Measure reaction time remaining before braking must begin.
+const bends = samples.map((_, i) => bendAt(i));
+export function approach(s: number, v: number, lean = 0) {
   let margin = Infinity;
-  for (let d = 0; d <= v * 3; d++) {
-    const safe = limits[wrap(Math.floor(s) + d)] * cornerFactor;
+  let nextTurn = 0;
+  let hazard = 0;
+  let target = Infinity;
+  // Check each bend independently. Holding a lean through an S-bend
+  // helps on the first half and hurts on the second.
+  for (let d = 0; v > 0 && d <= v * 3; d++) {
+    const bend = bends[wrap(Math.floor(s) + d)];
+    const safe = bend.upright * cornerFactor(lean, bend.direction);
+    // Keep the cue on the first tight turn through its apex, even if
+    // braking distance already makes a later turn the greater hazard.
+    if (!nextTurn && d <= v * 2 && bend.upright < Math.max(45, v * 1.25))
+      nextTurn = bend.direction;
     if (v <= safe) continue;
     const braking = (v * v - safe * safe) / (2 * config.brake);
-    margin = Math.min(margin, (d - braking) / v);
+    const time = (d - braking) / v;
+    if (time < margin && time < 2) {
+      margin = time;
+      hazard = bend.direction;
+      target = safe;
+    }
   }
-  return margin < 0.55
-    ? "urgent"
-    : margin < 1.15
-      ? "danger"
-      : margin < 2
-        ? "caution"
-        : "";
+  const level =
+    margin < 0.55
+      ? "urgent"
+      : margin < 1.15
+        ? "danger"
+        : margin < 2
+          ? "caution"
+          : "";
+  return { level, direction: nextTurn || hazard, target };
 }

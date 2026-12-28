@@ -509,6 +509,14 @@
     #balance.airborne {
       --accent: #71eaff;
     }
+    #balance.left-bend {
+      --left-end: #64f0bf;
+      --right-end: #ff7969;
+    }
+    #balance.right-bend {
+      --left-end: #ff7969;
+      --right-end: #64f0bf;
+    }
     #balance header {
       display: flex;
       justify-content: space-between;
@@ -537,11 +545,11 @@
       border-radius: 4px;
       background: linear-gradient(
         to right,
-        var(--accent) calc(50% - var(--edge)),
+        var(--left-end, var(--accent)) calc(50% - var(--edge)),
         #486479 calc(50% - var(--edge)) 49%,
         #adc5cf 49% 51%,
         #486479 51% calc(50% + var(--edge)),
-        var(--accent) calc(50% + var(--edge))
+        var(--right-end, var(--accent)) calc(50% + var(--edge))
       );
     }
     #needle {

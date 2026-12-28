@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { config, Race, warning, rail, limit, samples } from "./race";
+import { config, Race, approach, rail, limit, samples } from "./race";
 it("can finish under control", () => {
   const r = new Race();
   while (r.ticks < 3000 && r.cp < 5) {
@@ -28,11 +28,11 @@ it("warns in order before the first derailment", () => {
   const r = new Race(),
     stages = new Set<string>();
   while (!r.free && r.ticks < 2000) {
-    stages.add(warning(r.s, r.v));
+    stages.add(approach(r.s, r.v).level);
     r.step(1);
   }
   expect([...stages]).toEqual(["", "caution", "danger", "urgent"]);
-  expect(warning(r.s, 32)).toBe("");
+  expect(approach(r.s, 32).level).toBe("");
 });
 it.each([
   [5, 70],
@@ -88,9 +88,9 @@ it("eases onto the track without a lateral or angular snap", () => {
 });
 it("reaches 300 km/h and leaves enough room to brake on red", () => {
   const r = new Race();
-  while (r.ticks < 600 && warning(r.s, r.v) !== "danger") r.step(1);
+  while (r.ticks < 600 && approach(r.s, r.v).level !== "danger") r.step(1);
   expect(r.v * 3.6).toBeCloseTo(300);
-  expect(warning(r.s, r.v)).toBe("danger");
+  expect(approach(r.s, r.v).level).toBe("danger");
   while (r.s < 490 && r.ticks < 1200) r.step(r.v > 33 ? -1 : 0);
   expect(r.s).toBeGreaterThanOrEqual(490);
   expect(r.free).toBe(false);

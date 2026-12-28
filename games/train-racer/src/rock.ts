@@ -1,11 +1,16 @@
-import { smooth } from "./course";
-
 // Angles are relative to the rails. Track banking never counts as a stunt.
 const degree = Math.PI / 180;
 const balanceAngle = 21 * degree;
 const frequency = Math.PI; // radians/sec, one full swing every two seconds
 export const edge = 16 * degree;
 export const maxLean = 34 * degree;
+
+// Positive means leaning into the turn. A small correction helps straight
+// away, while the outward penalty gets much steeper up on two wheels.
+export function cornerFactor(lean: number, direction: number) {
+  const inward = Math.max(-1, Math.min(1, (lean * direction) / balanceAngle));
+  return inward >= 0 ? 1 + 0.2 * inward : 1 - 0.35 * (-inward) ** 1.5;
+}
 
 export class Rock {
   angle = 0;
@@ -20,14 +25,8 @@ export class Rock {
     return Math.floor(this.ridingTime * 100 + 1e-8);
   }
 
-  // A single press peaks just below 10°. Deeper swings progressively
-  // reduce safe corner speed, down to 75% at the sustained balance angle.
-  get cornerFactor() {
-    const gentle = 10 * degree;
-    return (
-      1 -
-      0.25 * smooth((Math.abs(this.angle) - gentle) / (balanceAngle - gentle))
-    );
+  get cornerLean() {
+    return this.height ? 0 : this.angle;
   }
 
   reset() {
