@@ -1,12 +1,4 @@
-import {
-  peckham,
-  adventure,
-  altitude,
-  bank,
-  slope,
-  gap,
-  tunnel,
-} from "./course";
+import { peckham, adventure, altitude, slope, gap, tunnel } from "./course";
 import * as T from "three";
 import { config, expressPose, samples, gates, rail, type Pose } from "./race";
 export const scene = new T.Scene(),
@@ -139,14 +131,14 @@ if (!peckham)
         z = cz + (i < 3 ? -10 : 10);
       if (
         samples.some((p) => Math.hypot(p.x - x, p.z - z) < 17) ||
-        Math.abs(slope(z)) > 0.09
+        Math.abs(slope(z)) > 0.24
       )
         continue;
       const y = altitude(z),
         h = 6 + (i % 3) * 1.3;
       breakable(x, y, z, 5.5, 5, h + 2, () => {
         const roof = [0xaf3823, 0x235977, 0x704137][i % 3];
-        shape(scene, 0xffe0a4, x, y + h / 2, z, 11, h, 10);
+        shape(scene, 0xffe0a4, x, y + h / 2 - 0.75, z, 11, h + 1.5, 10);
         shape(scene, 0x874c32, x, y + h - 1, z, 11.3, 2, 10.3);
         for (const side of [-1, 1]) {
           shape(
@@ -243,10 +235,53 @@ export function animateScenery(seconds: number) {
 function rand() {
   return (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
+// Join adjacent strips at shared heights, batching the roads and hills
+// into one mesh per colour. Two triangles per strip keep this cheap on phones.
+const surfaces = new Map<number, number[]>();
+function ribbon(
+  color: number,
+  x: number,
+  w: number,
+  from: number,
+  to: number,
+  offset: number,
+) {
+  const vertices = surfaces.get(color) ?? [];
+  surfaces.set(color, vertices);
+  const left = x - w / 2,
+    right = x + w / 2;
+  for (let z = from; z < to; z += 2) {
+    const y = altitude(z) + offset,
+      next = altitude(z + 2) + offset;
+    vertices.push(
+      left,
+      y,
+      z,
+      left,
+      next,
+      z + 2,
+      right,
+      y,
+      z,
+      right,
+      y,
+      z,
+      left,
+      next,
+      z + 2,
+      right,
+      next,
+      z + 2,
+    );
+  }
+}
 // Load only the selected landscape.
 if (peckham) london();
 else {
-  shape(scene, 0x8fc856, 100, -1, 0, 2400, 2, 2400);
+  if (adventure) {
+    shape(scene, 0x8fc856, 100, -1, -623, 2400, 2, 1154);
+    ribbon(0x8fc856, 100, 2400, -46, 1200, 0);
+  } else ribbon(0x8fc856, 100, 2400, -1200, 1200, 0);
   for (let i = 0; i < 65; i++) {
     const a = i * 2.4,
       r = (adventure ? 860 : 350) + rand() * 160,
@@ -288,22 +323,43 @@ else {
       (x > 95 && x < 250 && Math.abs(z) < 95)
     )
       continue;
-    const h = 3 + rand() * 14;
+    const h = 3 + rand() * 14,
+      ground = altitude(z);
     obstacles.add("tree", x, z, 0.4, 0.4, h);
-    shape(scene, 0x704434, x, h * 0.16, z, 0.6, h * 0.32, 0.6);
-    shape(scene, 0x106150, x, h * 0.46, z, h * 0.54, h * 0.68, h * 0.54, cone);
+    shape(scene, 0x704434, x, ground + h * 0.16, z, 0.6, h * 0.32, 0.6);
+    shape(
+      scene,
+      0x106150,
+      x,
+      ground + h * 0.46,
+      z,
+      h * 0.54,
+      h * 0.68,
+      h * 0.54,
+      cone,
+    );
     shape(
       scene,
       i % 2 ? 0x219060 : 0x287860,
       x,
-      h * 0.75,
+      ground + h * 0.75,
       z,
       h * 0.42,
       h * 0.62,
       h * 0.42,
       cone,
     );
-    shape(scene, 0x739d48, x, 0.01, z, h * 0.7, 0.04, h * 0.45, round);
+    shape(
+      scene,
+      0x739d48,
+      x,
+      ground + 0.01,
+      z,
+      h * 0.7,
+      0.04,
+      h * 0.45,
+      round,
+    ).rotation.x = Math.atan(slope(z));
   }
   if (adventure) {
     // Raised mountain shelf cut by the lake.
@@ -382,57 +438,56 @@ else {
       }
   }
 }
-samples.forEach(({ x, z, a }, i) => {
-  const h = altitude(z),
-    roll = bank(x, z),
-    pitch = Math.atan(slope(z) * Math.cos(a));
-  if (adventure && i >= gap && i < gap + 16) return;
-  const part = (
-    c: number,
-    l: number,
-    y: number,
+// Rails, wheels and carriages share one frame. The ballast raises the
+// centre enough for the low edge to clear the hillside in either turn.
+function trackFrame({ z, a, roll = 0 }: Pose) {
+  const grade = slope(z),
+    pitch = Math.atan(grade * Math.cos(a));
+  const lift = 2.15 * Math.abs(Math.sin(roll) - grade * Math.sin(a));
+  return {
+    height: altitude(z) + lift,
+    rotation: new T.Euler(pitch, -a, -roll, "YXZ"),
+  };
+}
+function trackParts(p: Pose) {
+  const { height, rotation } = trackFrame(p);
+  return (
+    color: number,
+    side: number,
+    up: number,
     w: number,
-    height: number,
+    h: number,
     d: number,
   ) => {
-    const m = shape(
-      scene,
-      c,
-      x + l * Math.cos(a),
-      h + y - l * Math.sin(roll) + Math.abs(roll) * 2,
-      z + l * Math.sin(a),
-      w,
-      height,
-      d,
-      box,
-      a,
-    );
-    m.rotation.set(pitch, -a, -roll, "YXZ");
+    const m = shape(scene, color, side, up, 0, w, h, d);
+    m.position.applyEuler(rotation);
+    m.position.x += p.x;
+    m.position.y += height;
+    m.position.z += p.z;
+    m.rotation.copy(rotation);
+    return m;
   };
+}
+samples.forEach((p, i) => {
+  const { x, z, a, roll = 0 } = p;
+  const h = altitude(z);
+  if (adventure && i >= gap && i < gap + 16) return;
+  const part = trackParts(p);
   if (peckham) {
     if (i >= 40 && i < 280) {
-      const q = expressPose(i);
-      shape(scene, 0x48535e, q.x, -1.05, q.z, 7, 2, 1.3, box, q.a);
-      shape(scene, 0x544039, q.x, 0.11, q.z, 3.4, 0.14, 0.42, box, q.a);
-      for (const k of [-1, 1])
-        shape(
-          scene,
-          0x51ffdb,
-          q.x + k * Math.cos(q.a),
-          0.22,
-          q.z + k * Math.sin(q.a),
-          0.2,
-          0.2,
-          1.25,
-          box,
-          q.a,
-        );
+      const express = trackParts(expressPose(i));
+      express(0x48535e, 0, -1.05, 7, 2, 1.3);
+      express(0x544039, 0, 0.11, 3.4, 0.14, 0.42);
+      for (const k of [-1, 1]) express(0x51ffdb, k, 0.22, 0.2, 0.2, 1.25);
     }
-    part(0x884439, 0, -1, 11, 2, 1.25);
-    if (i % 12 === 0) part(0x934c39, 0, -5, 10, 8, 3);
+    part(0x884439, 0, -1, 11, 2, 1.32);
+    if (i % 12 === 0) {
+      part(0x934c39, 0, -2.25, 8, 1, 3);
+      shape(scene, 0x934c39, x, h - 5.5, z, 5, 8, 3, box, a);
+    }
     for (const side of [-1, 1])
       if (side < 0 || i < 40 || i > 280)
-        part(0x42525b, side * 5, -0.08, 0.4, 0.7, 1.2);
+        part(0x42525b, side * 5, -0.08, 0.4, 0.7, 1.28);
   }
   if (adventure && i >= 282 && i < 438) {
     part(0x435269, 0, -0.95, 8, 1.85, 1.1);
@@ -448,20 +503,29 @@ samples.forEach(({ x, z, a }, i) => {
       if (i % 10 === 0) part(0xffd374, side * 14.8, 6, 0.6, 1, 3);
     }
   }
-  part(0x948574, 0, 0.025, 4, 0.08, 1.15);
+  if (!peckham && !(adventure && i >= 282 && i < 438))
+    part(0x786b5d, 0, -1.15, 4, 2.32, 1.28);
+  part(0x948574, 0, 0.025, 4, 0.08, 1.26);
+  if (Math.abs(roll) > 0.135)
+    part(
+      i % 6 < 3 ? white : red,
+      -Math.sign(roll) * 1.83,
+      0.095,
+      0.34,
+      0.1,
+      1.25,
+    );
   part(0x684539, 0, 0.115, 3.4, 0.14, 0.42);
   for (const k of [-1, 1]) {
     part(0xb3c0c6, k, 0.21, 0.16, 0.19, 1.12);
-    if (i % 10 === 0 && !(peckham && k > 0 && i >= 40 && i <= 280))
-      breakable(
-        x + k * 4 * Math.cos(a),
-        h,
-        z + k * 4 * Math.sin(a),
-        0.08,
-        0.08,
-        1,
-        () => part(0xf9dc63, k * 4, 0.48, 0.16, 1, 0.16),
+    if (i % 10 === 0 && !(peckham && k > 0 && i >= 40 && i <= 280)) {
+      const px = x + k * 4 * Math.cos(a),
+        pz = z + k * 4 * Math.sin(a);
+      const base = altitude(pz);
+      breakable(px, base, pz, 0.08, 0.08, 1, () =>
+        shape(scene, 0xf9dc63, px, base + 0.48, pz, 0.16, 1, 0.16, box, a),
       );
+    }
   }
 });
 function board(label: string, x: number, y: number, z: number, a = 0) {
@@ -535,6 +599,18 @@ gates.forEach(({ x, z, a }, i) => {
     a,
   );
 });
+surfaces.forEach((positions, color) => {
+  const surface = new T.BufferGeometry();
+  surface.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  surface.computeVertexNormals();
+  scene.add(
+    new T.Mesh(
+      surface,
+      new T.MeshStandardMaterial({ color, flatShading: true }),
+    ),
+  );
+});
+surfaces.clear();
 batch.forEach((list, g) => {
   const mesh = new T.InstancedMesh(
     g,
@@ -622,9 +698,9 @@ ghost.traverse((o) => {
 });
 scene.add(ghost);
 export function place(o: T.Object3D, p: Pose) {
-  const roll = bank(p.x, p.z);
-  o.position.set(p.x, p.y + altitude(p.z) + 2 * roll, p.z);
-  o.rotation.set(Math.atan(slope(p.z) * Math.cos(p.a)), -p.a, -roll, "YXZ");
+  const { height, rotation } = trackFrame(p);
+  o.position.set(p.x, p.y + height, p.z);
+  o.rotation.copy(rotation);
 }
 export function title() {
   if (peckham) {
@@ -638,18 +714,29 @@ export function title() {
   camera.lookAt(0, 2, -16);
 }
 
-// Peckham Rye sits above street level. Keep the race surface at zero.
+// Keep the street grid eight metres below the undulating viaduct.
 function london() {
-  const block = shape.bind(null, scene);
+  function block(
+    c: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    g: T.BufferGeometry = box,
+  ) {
+    return shape(scene, c, x, y + altitude(z), z, w, h, d, g);
+  }
   scene.background = new T.Color(0xffd9ac);
   scene.fog = new T.FogExp2(0xffdfbb, 0.0038);
-  block(0x82966b, -120, -9, 0, 2200, 2, 2200);
-  board("Victoria  ↑", -12, 4, -104);
+  ribbon(0x82966b, -120, 2200, -1100, 1100, -8);
+  board("Victoria  ↑", -12, 4 + altitude(-104), -104);
   for (const side of [-1, 1])
     block(ink, -12 + side * 6, -2, -104, 0.4, 12, 0.4);
   // Rye Lane buses, terraced streets and the open common.
   for (let z = -600; z < 340; z += 64) {
-    block(0x63636a, -120, -7.95, z, 1100, 0.1, 13);
+    ribbon(0x63636a, -120, 1100, z - 7, z + 7, -7.93);
     for (let x = -565; x < 345; x += 40)
       block(white, x, -7.88, z, 6, 0.03, 0.23);
     for (let x = -450; x < 280; x += 140) {
@@ -662,7 +749,7 @@ function london() {
   }
   const near = samples.filter((_, i) => i % 6 === 0);
   for (let x = -486; x < 265; x += 54) {
-    block(0x63636a, x - 27, -7.96, -120, 10, 0.1, 1000);
+    ribbon(0x63636a, x - 27, 10, -620, 380, -7.96);
     for (let z = -568; z < 320; z += 64) {
       const park = x <= -162 && z > 0 && z < 250;
       const clear = near.every(
@@ -697,8 +784,8 @@ function london() {
       ];
       for (const side of [-1, 1]) {
         const cz = z + side * 12;
-        breakable(x, -8, cz, 20.5, 7, h - 6, () => {
-          block(brick, x, h / 2 - 8, cz, 41, h, 14);
+        breakable(x, altitude(cz) - 8, cz, 20.5, 7, h - 6, () => {
+          block(brick, x, h / 2 - 9, cz, 41, h + 2, 14);
           block(0x414052, x, h - 7, cz, 42, 2, 15);
           for (let j = -16; j <= 16; j += 8) {
             block(brick, x + j, h - 5, cz, 1.6, 3, 2);
@@ -706,7 +793,7 @@ function london() {
               block(
                 rand() < 0.18 ? 0xffdf93 : 0x364657,
                 x + j,
-                y,
+                y + altitude(cz) - altitude(cz + side * 7),
                 cz + side * 7,
                 4,
                 2.1,

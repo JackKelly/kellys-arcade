@@ -42,11 +42,12 @@ export function saveLap(run: Lap) {
   if (!rival || rival === driver) opponent = run;
   write(key(driver), {
     ...run,
-    history: run.history.map(({ x, y, z, a }) => ({
+    history: run.history.map(({ x, y, z, a, roll }) => ({
       x: +x.toFixed(2),
       y: +y.toFixed(2),
       z: +z.toFixed(2),
       a: +a.toFixed(4),
+      roll: roll ? +roll.toFixed(4) : undefined,
     })),
   });
   refresh();

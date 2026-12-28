@@ -65,18 +65,30 @@ export const points = [
   [0, 130],
 ];
 export const gap = 350;
+// Shared by the ground, railway, off-road driving and camera. Flat crests
+// and valleys keep the slope continuous as the circuit changes direction.
+export function smooth(t: number) {
+  t = Math.max(0, Math.min(1, t));
+  return t * t * (3 - 2 * t);
+}
+function hill(z: number, start: number, summit: number, end: number) {
+  return (
+    smooth((z - start) / (summit - start)) * smooth((end - z) / (end - summit))
+  );
+}
 export function altitude(z: number) {
-  if (!adventure) return 0;
-  const t = Math.max(0, Math.min(1, (-z - 45) / 245));
-  return 48 * t * t * (3 - 2 * t);
+  if (adventure)
+    return 48 * smooth((-z - 45) / 245) + 29 * hill(z, 166, 322, 490);
+  if (peckham)
+    return (
+      15 * hill(-z, 42, 197, 348) +
+      11 * hill(-z, 348, 461, 578) +
+      14 * hill(z, 36, 167, 294)
+    );
+  return 20 * hill(-z, 34, 168, 310) + 18 * hill(z, 29, 159, 286);
 }
 export function slope(z: number) {
   return (altitude(z - 1) - altitude(z + 1)) / 2;
-}
-export function bank(x: number, z: number) {
-  return adventure && x < 170
-    ? 0.24 * Math.max(0, Math.min(1, (-z - 430) / 60, (170 - x) / 65))
-    : 0;
 }
 export function tunnel(x: number, z: number) {
   return adventure && x > 215 && x < 420 && z < -570;

@@ -1,4 +1,12 @@
-import { peckham, londonPoints, adventure, points, gap, slope } from "./course";
+import {
+  peckham,
+  londonPoints,
+  adventure,
+  points,
+  gap,
+  slope,
+  smooth,
+} from "./course";
 import { CatmullRomCurve3, Vector3 } from "three";
 export const config = {
   paint: 0xe32d20,
@@ -41,24 +49,60 @@ export const route = new CatmullRomCurve3(
 route.arcLengthDivisions = 3000;
 export const length = Math.round(route.getLength());
 export const wrap = (s: number) => ((s % length) + length) % length;
-export function rail(s: number) {
-  const t = wrap(s) / length,
-    p = route.getPointAt(t),
-    d = route.getTangentAt(t);
-  return { x: p.x, z: p.z, a: Math.atan2(d.x, -d.z), y: 0 };
-}
-export function limit(s: number) {
-  const turn = Math.abs(Math.sin(rail(s + 4).a - rail(s - 4).a)) / 8;
-  return Math.max(
-    34,
-    Math.sqrt((wrap(s) < length * 0.37 ? 120 : config.grip) / turn),
-  );
-}
 const marks = adventure
   ? [205, 1280, 2310, length - 375, length]
   : [0.19, 0.375, 0.65, 0.86, 1].map((f) => length * f);
+// Measure the change of heading over 32 metres, wrapping across the finish.
+// Smooth the transitions so successive coaches follow the same bank.
+const headings = Array.from({ length }, (_, i) => {
+  const d = route.getTangentAt(i / length);
+  return Math.atan2(d.x, -d.z);
+});
+const turns = headings.map((_, i) => {
+  const angle = headings[wrap(i + 16)] - headings[wrap(i - 16)];
+  return Math.atan2(Math.sin(angle), Math.cos(angle)) / 32;
+});
+const banks = turns.map((_, i) => {
+  let bend = 0;
+  for (let j = -14; j <= 14; j++)
+    bend += (turns[wrap(i + j)] * (15 - Math.abs(j))) / 225;
+  const distance = Math.min(i, ...marks.map((s) => Math.abs(i - s)));
+  const station = smooth((distance - 13) / 28);
+  const junction = peckham ? smooth((i - 280) / 36) : 1;
+  return (
+    Math.sign(bend) *
+    0.5 *
+    Math.tanh(Math.max(0, Math.abs(bend) - 0.001) * 69) *
+    station *
+    junction
+  );
+});
+export function bank(s: number) {
+  const t = wrap(s),
+    i = Math.floor(t);
+  return banks[i] + (banks[wrap(i + 1)] - banks[i]) * (t - i);
+}
+export type Pose = {
+  x: number;
+  z: number;
+  a: number;
+  y: number;
+  roll?: number;
+};
+export function rail(s: number): Pose {
+  const t = wrap(s) / length,
+    p = route.getPointAt(t),
+    d = route.getTangentAt(t);
+  return { x: p.x, z: p.z, a: Math.atan2(d.x, -d.z), y: 0, roll: bank(s) };
+}
+export function limit(s: number) {
+  const turn = Math.abs(Math.sin(rail(s + 4).a - rail(s - 4).a)) / 8;
+  const grip = wrap(s) < length * 0.37 ? 120 : config.grip;
+  // A bank supports some lateral acceleration, but overspeed still derails.
+  return Math.max(34, Math.sqrt(grip / turn)) * (1 + 0.21 * Math.abs(bank(s)));
+}
 export const gates = marks.map(rail);
-export type Pose = ReturnType<typeof rail>;
+
 // The second pair of rails shares progress and checkpoints with the main line.
 export function expressPose(s: number, amount = 1) {
   const p = rail(s);
@@ -94,7 +138,7 @@ export class Race {
   free = false;
   derailDelay = 0;
   settling = 0;
-  offset = { x: 0, z: 0, a: 0 };
+  offset = { x: 0, z: 0, a: 0, roll: 0 };
   get blend() {
     const t = 1 - this.settling / config.settleTime;
     return t * t * (3 - 2 * t);
@@ -139,7 +183,7 @@ export class Race {
                   ? c.brake
                   : c.thrust) -
               this.v * (this.free && !this.switching ? 0.28 : 0.034) -
-              24 * slope(this.p.z) * Math.cos(this.p.a)),
+              (adventure ? 24 : 8) * slope(this.p.z) * Math.cos(this.p.a)),
       ),
     );
     if (!this.free && !this.settling && (hop || this.v > limit(this.s))) {
@@ -163,6 +207,7 @@ export class Race {
       this.p.x += this.offset.x * remaining;
       this.p.z += this.offset.z * remaining;
       this.p.a += this.offset.a * remaining;
+      this.p.roll = (this.p.roll ?? 0) + this.offset.roll * remaining;
     } else if (this.switching) {
       // Guide only the locomotive. The coupled coaches follow under physics.
       this.s += this.v * h;
@@ -176,11 +221,14 @@ export class Race {
         this.express = !this.express;
         this.switching = this.free = false;
         this.vy = 0;
-        this.offset = { x: 0, z: 0, a: 0 };
+        this.offset = { x: 0, z: 0, a: 0, roll: 0 };
         this.settling = c.settleTime;
       }
     } else {
       const p = this.p;
+      // Release the engine gradually from the bank during a hop or crash.
+      const roll = p.roll ?? 0;
+      p.roll = Math.sign(roll) * Math.max(0, Math.abs(roll) - 1.55 * h);
       if (this.blockedDirection * throttle < 0) this.blockedDirection = 0;
       if (this.blockedDirection) {
         this.v = 0;
@@ -253,6 +301,7 @@ export class Race {
               x: p.x - track.x,
               z: p.z - track.z,
               a: Math.atan2(Math.sin(angle), Math.cos(angle)),
+              roll: (p.roll ?? 0) - (track.roll ?? 0),
             };
 
             this.vy = 0;

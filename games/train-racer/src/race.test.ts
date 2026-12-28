@@ -93,3 +93,24 @@ it("reaches 300 km/h and leaves enough room to brake on red", () => {
   expect(r.s).toBeGreaterThanOrEqual(490);
   expect(r.free).toBe(false);
 });
+it("coasts faster downhill than uphill and eases out of a bank on a hop", () => {
+  const up = new Race(),
+    down = new Race();
+  up.p = rail(86);
+  down.p = { ...up.p, a: up.p.a + Math.PI };
+  up.v = down.v = 24;
+  up.step(0);
+  down.step(0);
+  expect(up.v).toBeLessThan(24);
+  expect(down.v).toBeGreaterThan(24);
+  const racer = new Race();
+  racer.s = samples.findIndex((p) => (p.roll ?? 0) < -0.4);
+  racer.p = rail(racer.s);
+  racer.v = 25;
+  const before = racer.p.roll!;
+  racer.step(1, 0, true);
+  expect(racer.p.roll).toBeGreaterThan(before);
+  expect(racer.p.roll).toBeLessThan(0);
+  for (let i = 0; i < 24; i++) racer.step(1);
+  expect(Math.abs(racer.p.roll!)).toBe(0);
+});
