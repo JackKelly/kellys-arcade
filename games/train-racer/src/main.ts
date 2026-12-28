@@ -1,11 +1,5 @@
 import { controls, held, releaseAll, mobile } from "./touch";
-import {
-  personal,
-  opponent as best,
-  saveLap,
-  saveBalance,
-  standings,
-} from "./family";
+import { personal, opponent as best, saveLap, standings } from "./family";
 import {
   courseName,
   peckham,
@@ -121,9 +115,8 @@ function results(ticks: number, prior?: number) {
     "Finished";
   el("resultTitle").textContent = self.name + " · " + courseName;
   el("lapTime").textContent = time(ticks);
-  const score = race.rock.points;
-  el("stuntResult").textContent =
-    "Two wheels  " + score + " pts  ·  Best " + saveBalance(score);
+  el("peakSpeed").textContent =
+    "Top speed  " + Math.round(race.peakSpeed * 3.6) + " km/h";
   el("award").textContent =
     medal +
     (prior === undefined
@@ -260,7 +253,7 @@ function tick() {
   if (gas) running = true;
   const steer = down("KeyD", "ArrowRight") - down("KeyA", "ArrowLeft");
   if (!running) {
-    // Practise before the start without starting the clock or scoring.
+    // Practise before the start without starting the clock.
     if (!race.ticks) race.rockOnRails(steer);
     return;
   }
@@ -325,29 +318,32 @@ function bendHint(direction: number, angle: number) {
   return change < 0 ? change + "% · " + prompt : prompt;
 }
 function balanceMeter(direction: number) {
-  const { angle, height, scoring, points } = race.rock;
+  const { angle, height, balanced } = race.rock;
+  const boosting = running && race.boosting;
   const airborne = height > 0;
   meter.hidden = race.free || race.settling > 0;
   if (meter.hidden) return;
-  meter.classList.toggle("scoring", scoring);
+  meter.classList.toggle("boosting", boosting);
   meter.classList.toggle("airborne", airborne);
   meter.classList.toggle("left-bend", !airborne && direction < 0);
   meter.classList.toggle("right-bend", !airborne && direction > 0);
   el("needle").style.left = 50 + (50 * angle) / maxLean + "%";
   el("stunt").textContent = airborne
     ? "AIRTIME"
-    : scoring
+    : balanced
       ? "TWO WHEELS"
       : "ROCK";
-  el("points").textContent = points + " PTS";
+  el("boost").textContent = boosting ? "BOOST" : "";
   el("rockHint").textContent = airborne
     ? "Landing on the rails"
     : direction
       ? bendHint(direction, angle)
-      : scoring
-        ? "Hold to score · Switch for air"
-        : Math.abs(angle) >= edge
-          ? "Drive to score"
+      : boosting
+        ? "Up to " + Math.round(config.balanceSpeed * 3.6) + " km/h"
+        : balanced
+          ? mobile
+            ? "Hold GO to boost"
+            : "Hold W to boost"
           : "Switch sides every second";
 }
 function draw() {

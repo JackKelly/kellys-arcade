@@ -36,13 +36,6 @@ function lap(name: string): Lap | undefined {
 }
 export let personal = lap(driver);
 export let opponent = lap(rival || driver);
-// A slower lap can still set a new two-wheel record.
-export function saveBalance(points: number) {
-  const id = recordKey + ".balance." + driver;
-  const previous: number = read(id) ?? 0;
-  if (points > previous) write(id, points);
-  return Math.max(previous, points);
-}
 export function saveLap(run: Lap) {
   if (personal && personal.ticks <= run.ticks) return false;
   personal = run;

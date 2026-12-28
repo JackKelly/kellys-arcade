@@ -14,8 +14,9 @@ it.each([-1, 1])("tilts gently with a single held direction %i", (side) => {
     expect(Math.abs(r.rock.angle)).toBeLessThan(edge);
     expect(cornerFactor(r.rock.cornerLean, side)).toBeGreaterThan(1);
     expect(r.p.y).toBe(0);
+    expect(r.rock.balanced).toBe(false);
   }
-  expect(r.rock.points).toBe(0);
+  expect(r.boosting).toBe(false);
   drive(r, 300, 0);
   expect(r.rock.angle).toBe(0);
 });
@@ -25,13 +26,13 @@ it("builds swing at one second per side, jumps, then lands on the line", () => {
   const peaks = [];
   let apex = 0;
   for (let i = 0; i < 330; i++) {
-    const points = r.rock.points;
     drive(r, 1, i >= 290 ? 0 : Math.floor(i / 60) % 2 === 0 ? 1 : -1);
     expect(r.free).toBe(false);
     expect(Math.abs(r.rock.angle)).toBeLessThanOrEqual(maxLean);
     if (i % 60 === 59) peaks.push(Math.abs(r.rock.angle));
     if (r.p.y > 0) {
-      expect(r.rock.points).toBe(points);
+      expect(r.rock.balanced).toBe(false);
+      expect(r.boosting).toBe(false);
       expect(r.p.x).toBeCloseTo(rail(r.s).x);
       apex = Math.max(apex, r.p.y);
     }
@@ -45,56 +46,88 @@ it("builds swing at one second per side, jumps, then lands on the line", () => {
   expect(r.history.some((p) => Math.abs(p.lean ?? 0) > edge)).toBe(true);
 });
 
-it("ignores rapid alternating inputs and automatic track banking for scoring", () => {
+it("ignores rapid alternating inputs and automatic track banking for boost", () => {
   const r = new Race();
   r.s = samples.findIndex((p) => Math.abs(p.roll ?? 0) > edge);
   r.p = rail(r.s);
   for (let i = 0; i < 400; i++) {
     drive(r, 1, Math.floor(i / 10) % 2 ? 1 : -1);
     expect(r.p.y).toBe(0);
+    expect(r.rock.balanced).toBe(false);
   }
-  expect(r.rock.points).toBe(0);
+  expect(r.boosting).toBe(false);
 });
 
-it("holds a two-wheel balance for 100 points per moving second", () => {
-  const r = new Race();
-  drive(r, 60, -1);
-  drive(r, 120, 1);
-  expect(r.rock.scoring).toBe(true);
-  const score = r.rock.points;
-  drive(r, 180, 1);
-  expect(r.rock.points).toBe(score + 300);
-  r.step(1, 1, true);
-  expect(r.free).toBe(true);
-  expect(r.rock.scoring).toBe(false);
-  drive(r, 20, 1);
-  expect(r.rock.points).toBe(score + 300);
-  r.respawn();
-  expect(r.rock.angle).toBe(0);
-  expect(r.rock.points).toBe(score + 300);
-  expect(new Race().rock.points).toBe(0);
-});
+function balance(r: Race, side: number) {
+  for (let i = 0; i < 240; i++) r.rockOnRails(i < 60 ? -side : side);
+}
 
-it("allows stationary practice without points or starting the timer", () => {
+it("allows stationary practice without driving or starting the timer", () => {
   const r = new Race();
-  for (let i = 0; i < 240; i++) r.rockOnRails(i < 60 ? -1 : 1);
-  expect(r.rock.angle).toBeGreaterThan(edge);
-  expect(r.rock.points).toBe(0);
+  balance(r, 1);
+  expect(r.rock.balanced).toBe(true);
+  expect(r.boosting).toBe(false);
+  expect(r.v).toBe(0);
   expect(r.ticks).toBe(0);
 });
 
-it("can finish an entire lap balanced without changing the lap time", () => {
-  const stunt = new Race(),
-    normal = new Race();
-  for (let i = 0; i < 4000 && stunt.cp < 5; i++) {
-    // Even an outward lean on the tightest bend allows 22 m/s.
-    const gas = normal.v < 21 ? 1 : -1;
-    normal.step(gas);
-    stunt.step(gas, i < 60 ? 1 : -1);
+it.each([-1, 1])("gains speed on side %i while accelerating", (side) => {
+  const r = new Race(),
+    upright = new Race();
+  for (let i = 0; i < 180; i++) {
+    r.step(1, i < 60 ? -side : side);
+    upright.step(1);
   }
-  expect(stunt.cp).toBe(5);
-  expect(stunt.splits).toEqual(normal.splits);
-  expect(stunt.rock.points).toBeGreaterThan(3000);
+  expect(r.boosting).toBe(true);
+  expect(r.v - upright.v).toBeGreaterThan(8);
+  expect(r.s).toBeGreaterThan(upright.s);
+  r.step(1, side, true);
+  expect(r.free).toBe(true);
+  expect(r.boosting).toBe(false);
+});
+
+it("reaches 360 km/h and keeps momentum when levelling out", () => {
+  const r = new Race();
+  for (let i = 0; i < 300; i++) r.step(1, i < 60 ? -1 : 1);
+  expect(r.v * 3.6).toBeCloseTo(360);
+  for (let i = 0; i < 30; i++) r.step(1);
+  expect(r.boosting).toBe(false);
+  expect(r.v * 3.6).toBeLessThan(360);
+  expect(r.v * 3.6).toBeGreaterThan(300);
+  r.respawn();
+  expect(r.peakSpeed * 3.6).toBeCloseTo(360);
+  expect(r.boosting).toBe(false);
+  expect(new Race().peakSpeed).toBe(0);
+});
+
+it.each([
+  [0, 25],
+  [-1, 25],
+  [-1, -6],
+  [1, -6],
+])(
+  "keeps throttle %i unchanged at %i m/s when coasting, braking or reversing",
+  (gas, speed) => {
+    const r = new Race(),
+      flat = new Race();
+    balance(r, 1);
+    r.v = flat.v = speed;
+    r.step(gas, 1);
+    flat.step(gas);
+    expect(r.v).toBe(flat.v);
+    expect(r.boosting).toBe(false);
+  },
+);
+
+it("can finish a lap on two wheels by managing the throttle", () => {
+  const r = new Race();
+  for (let i = 0; i < 4000 && r.cp < 5; i++) {
+    // Even an outward lean on the tightest bend allows 22 m/s.
+    r.step(r.v < 21 ? 1 : -1, i < 60 ? 1 : -1);
+    expect(r.free).toBe(false);
+  }
+  expect(r.cp).toBe(5);
+  expect(r.rock.balanced).toBe(true);
 });
 
 // The right turn at Timber Mill and the following left-hand bend.
@@ -104,7 +137,7 @@ it.each([
 ])("rewards leaning into the bend at %i m", (bend, inside) => {
   function run(speed: number, side: number) {
     const r = new Race();
-    for (let i = 0; i < 240; i++) r.rockOnRails(i < 60 ? -side : side);
+    balance(r, side);
     r.s = bend - 25;
     r.p = rail(r.s);
     r.v = speed;
@@ -138,7 +171,7 @@ it("changes the advice before the second half of an S-bend", () => {
 
 it("can follow the meter through both halves of the Timber Mill S-bend", () => {
   const train = new Race();
-  for (let i = 0; i < 240; i++) train.rockOnRails(i < 60 ? -1 : 1);
+  balance(train, 1);
   train.s = 441;
   train.p = rail(train.s);
   train.v = 39;

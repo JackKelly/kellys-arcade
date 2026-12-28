@@ -13,6 +13,8 @@ import { CatmullRomCurve3, Vector3 } from "three";
 export const config = {
   paint: 0xe32d20,
   speed: 300 / 3.6,
+  balanceSpeed: 360 / 3.6,
+  balanceThrust: 8,
   reverseSpeed: 12,
   maxRebound: 450 / 3.6,
   thrust: 16,
@@ -153,6 +155,8 @@ export class Race {
   p = rail(0);
   s = 0;
   v = 0;
+  peakSpeed = 0;
+  boosting = false;
   vy = 0;
   free = false;
   derailDelay = 0;
@@ -179,6 +183,7 @@ export class Race {
   history: Pose[] = [];
   respawn() {
     this.rock.reset();
+    this.boosting = false;
     this.failure = undefined;
     this.blockedDirection = 0;
     this.express = this.switching = false;
@@ -188,7 +193,7 @@ export class Race {
     this.settling = this.derailDelay = this.v = this.vy = this.cool = 0;
   }
   rockOnRails(steer: number) {
-    this.rock.step(steer, this.v, config.dt, config.gravity);
+    this.rock.step(steer, config.dt, config.gravity);
     if (this.rock.angle) this.p.lean = this.rock.angle;
     else delete this.p.lean;
     this.p.y = this.rock.height;
@@ -202,30 +207,34 @@ export class Race {
     if (this.ticks >= this.failureUntil) this.failure = undefined;
     this.cool = Math.max(0, this.cool - h);
     hop = hop && !this.cool && !this.rock.height;
-    // A rebound can exceed either gear's limit. Let it coast down without
-    // letting the motor add even more speed in the same direction.
-    const rebounding = this.v < -c.reverseSpeed || this.v > c.speed;
-    if (rebounding && throttle * this.v > 0) throttle = 0;
+    const onRails = !this.free && !this.settling;
+    const balanced = onRails && !hop && this.rock.balanced;
+    const topSpeed = balanced ? c.balanceSpeed : c.speed;
+    // Preserve momentum when levelling out or bouncing off a tree.
+    // Only allow power again once we're within the current speed limit.
+    const overspeed = this.v < -c.reverseSpeed || this.v > topSpeed;
+    if (overspeed && throttle * this.v > 0) throttle = 0;
+    this.boosting = balanced && throttle > 0 && this.v >= 0;
     // Extra forward thrust fades linearly to zero at the cutoff.
     const base = this.express && !this.free ? c.expressThrust : c.thrust;
-    const boost =
+    const launch =
       !this.free && this.v >= 0 && this.v < c.launchCutoff
         ? c.launchBoost * (1 - this.v / c.launchCutoff)
         : 0;
-    const drive = throttle * (throttle < 0 ? c.brake : base + boost);
+    const thrust = base + launch + (this.boosting ? c.balanceThrust : 0);
+    const drive = throttle * (throttle < 0 ? c.brake : thrust);
+    const drag = this.free && !this.switching ? 0.28 : overspeed ? 0.09 : 0.034;
     this.v = Math.max(
       Math.min(-c.reverseSpeed, this.v),
       Math.min(
-        Math.max(c.speed, this.v),
+        Math.max(topSpeed, this.v),
         this.v +
           h *
             (drive -
-              this.v *
-                (rebounding || (this.free && !this.switching) ? 0.28 : 0.034) -
+              this.v * drag -
               (adventure ? 24 : 8) * slope(this.p.z) * Math.cos(this.p.a)),
       ),
     );
-    const onRails = !this.free && !this.settling;
     if (onRails && (hop || this.v > limit(this.s, this.rock.cornerLean))) {
       // Only blame the lean if this speed would have been safe upright.
       if (!hop) this.fail(this.v > limit(this.s) ? "speed" : "lean");
@@ -394,6 +403,8 @@ export class Race {
         this.fail(reason);
       }
     }
+    if (!this.rock.balanced) this.boosting = false;
+    this.peakSpeed = Math.max(this.peakSpeed, Math.abs(this.v));
     const gate = gates[this.cp];
     if (
       Math.hypot(this.p.x - gate.x, this.p.z - gate.z) < 6 &&

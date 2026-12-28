@@ -18,11 +18,9 @@ export class Rock {
   private holding = false;
   height = 0;
   private verticalSpeed = 0;
-  private ridingTime = 0;
-  scoring = false;
 
-  get points() {
-    return Math.floor(this.ridingTime * 100 + 1e-8);
+  get balanced() {
+    return Math.abs(this.cornerLean) >= edge;
   }
 
   get cornerLean() {
@@ -31,10 +29,10 @@ export class Rock {
 
   reset() {
     this.angle = this.angularSpeed = this.height = this.verticalSpeed = 0;
-    this.scoring = this.holding = false;
+    this.holding = false;
   }
 
-  step(input: number, speed: number, dt: number, gravity: number) {
+  step(input: number, dt: number, gravity: number) {
     const before = this.angle;
     const flying = this.height > 0;
     // Hold the loaded side through the peak to balance. Switching at the
@@ -77,8 +75,5 @@ export class Rock {
       this.height = Math.max(0, this.height + this.verticalSpeed * dt);
       if (!this.height) this.verticalSpeed = 0;
     }
-    this.scoring =
-      !this.height && Math.abs(this.angle) >= edge && Math.abs(speed) > 1;
-    if (this.scoring) this.ridingTime += dt;
   }
 }

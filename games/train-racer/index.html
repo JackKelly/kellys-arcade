@@ -503,7 +503,7 @@
       font-size: clamp(15px, 1.7vw, 20px);
       --accent: #ffc443;
     }
-    #balance.scoring {
+    #balance.boosting {
       --accent: #64f0bf;
     }
     #balance.airborne {
@@ -522,19 +522,21 @@
       justify-content: space-between;
     }
     #stunt,
-    #stuntResult {
+    #peakSpeed {
       color: var(--accent, #64f0bf);
     }
-    #points {
-      color: white;
-      font-variant-numeric: tabular-nums;
+    #boost:not(:empty) {
+      color: #082538;
+      background: #64f0bf;
+      padding: 0 5px;
+      border-radius: 4px;
     }
     #rockHint {
       font-size: 0.85em;
       color: #d6ecf5;
       text-align: center;
     }
-    #stuntResult {
+    #peakSpeed {
       font-size: 18px;
       margin-top: 6px;
     }
@@ -691,7 +693,7 @@
         <div id="lapTime"></div>
         <div id="award"></div>
         <div id="delta"></div>
-        <div id="stuntResult"></div>
+        <div id="peakSpeed"></div>
         <button id="retry">TRY AGAIN ›</button><button id="home">Menu</button>
       </section>
       <section>
@@ -740,7 +742,7 @@
   </div>
   <div id="notice"></div>
   <section id="balance" aria-label="Two-wheel balance" hidden>
-    <header><span id="stunt"></span><span id="points"></span></header>
+    <header><span id="stunt"></span><span id="boost"></span></header>
     <div id="beam"><div id="needle"></div></div>
     <div id="rockHint"></div>
   </section>
