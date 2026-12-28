@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { Race, warning, rail, limit, samples } from "./race";
+import { config, Race, warning, rail, limit, samples } from "./race";
 it("can finish under control", () => {
   const r = new Race();
   while (r.ticks < 3000 && r.cp < 5) {
@@ -113,4 +113,37 @@ it("coasts faster downhill than uphill and eases out of a bank on a hop", () => 
   expect(racer.p.roll).toBeLessThan(0);
   for (let i = 0; i < 24; i++) racer.step(1);
   expect(Math.abs(racer.p.roll!)).toBe(0);
+});
+
+it.each([
+  [0, 32],
+  [18, 28],
+  [36, 24],
+  [54, 20],
+  [72, 16],
+  [150, 16],
+])("tapers on-rail thrust at %f km/h to %i m/s²", (kmh, expected) => {
+  const r = new Race();
+  const v = kmh / 3.6;
+  r.v = v;
+  r.step(1);
+  expect((r.v - v) / config.dt).toBeCloseTo(expected - 0.034 * v, 8);
+});
+
+it("keeps off-road power, braking, coasting and reversing unchanged", () => {
+  const r = new Race();
+  r.free = true;
+  r.p.x = -100;
+  r.step(1);
+  expect(r.v).toBeCloseTo(config.thrust * config.dt);
+  const railStart = new Race();
+  railStart.step(0);
+  expect(railStart.v).toBe(0);
+  railStart.step(-1);
+  expect(railStart.v).toBeCloseTo(-config.brake * config.dt);
+  const before = railStart.v;
+  railStart.step(1);
+  expect(railStart.v).toBeCloseTo(
+    before + (config.thrust - before * 0.034) * config.dt,
+  );
 });

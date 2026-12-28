@@ -15,6 +15,9 @@ export const config = {
   reverseSpeed: 12,
   maxRebound: 450 / 3.6,
   thrust: 16,
+  expressThrust: 28,
+  launchBoost: 16,
+  launchCutoff: 72 / 3.6,
   brake: 32,
   grip: 35,
   jump: 10,
@@ -177,18 +180,20 @@ export class Race {
     // letting the motor add even more speed in the same direction.
     const rebounding = this.v < -c.reverseSpeed || this.v > c.speed;
     if (rebounding && throttle * this.v > 0) throttle = 0;
+    // Extra forward thrust fades linearly to zero at the cutoff.
+    const base = this.express && !this.free ? c.expressThrust : c.thrust;
+    const boost =
+      !this.free && this.v >= 0 && this.v < c.launchCutoff
+        ? c.launchBoost * (1 - this.v / c.launchCutoff)
+        : 0;
+    const drive = throttle * (throttle < 0 ? c.brake : base + boost);
     this.v = Math.max(
       Math.min(-c.reverseSpeed, this.v),
       Math.min(
         Math.max(c.speed, this.v),
         this.v +
           h *
-            (throttle *
-              (this.express && throttle > 0 && !this.free
-                ? 28
-                : throttle < 0
-                  ? c.brake
-                  : c.thrust) -
+            (drive -
               this.v *
                 (rebounding || (this.free && !this.switching) ? 0.28 : 0.034) -
               (adventure ? 24 : 8) * slope(this.p.z) * Math.cos(this.p.a)),

@@ -1,6 +1,6 @@
 import { it, expect, vi } from "vitest";
 vi.hoisted(() => vi.stubGlobal("location", { search: "?course=peckham" }));
-import { Race, length } from "./race";
+import { Race, length, config } from "./race";
 import { recordKey, medals } from "./course";
 it("completes the Peckham circuit on rails with separate records", () => {
   const race = new Race();
@@ -30,4 +30,22 @@ it("hops right onto the express, gains speed and rejoins before gate one", () =>
   expect(r.free).toBe(false);
   expect(r.express).toBe(false);
   expect(r.cp).toBe(1);
+});
+it.each([
+  [0, 44],
+  [36, 36],
+  [72, 28],
+  [150, 28],
+])("tapers express thrust at %i km/h to %i m/s²", (kmh, expected) => {
+  const powered = new Race(),
+    coasting = new Race();
+  for (const train of [powered, coasting]) {
+    train.express = true;
+    train.s = 65;
+    train.p = train.track(train.s);
+    train.v = kmh / 3.6;
+    train.step(train === powered ? 1 : 0);
+  }
+  // Both trains experience the same hill and drag.
+  expect((powered.v - coasting.v) / config.dt).toBeCloseTo(expected, 8);
 });
