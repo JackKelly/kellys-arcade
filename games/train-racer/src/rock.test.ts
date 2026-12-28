@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { Race, rail, samples } from "./race";
+import { Race, rail, samples, limit, warning } from "./race";
 import { edge, maxLean } from "./rock";
 
 function drive(r: Race, frames: number, direction: number) {
@@ -12,6 +12,7 @@ it.each([-1, 1])("tilts gently with a single held direction %i", (side) => {
     r.step(0, side);
     expect((r.p.lean ?? 0) * side).toBeGreaterThan(0);
     expect(Math.abs(r.rock.angle)).toBeLessThan(edge);
+    expect(r.rock.cornerFactor).toBe(1);
     expect(r.p.y).toBe(0);
   }
   expect(r.rock.points).toBe(0);
@@ -86,7 +87,7 @@ it("can finish an entire lap balanced without changing the lap time", () => {
   const stunt = new Race(),
     normal = new Race();
   for (let i = 0; i < 4000 && stunt.cp < 5; i++) {
-    const gas = normal.v < 30 ? 1 : 0;
+    const gas = normal.v < 24 ? 1 : -1;
     normal.step(gas);
     stunt.step(gas, i < 60 ? 1 : -1);
   }
@@ -94,3 +95,37 @@ it("can finish an entire lap balanced without changing the lap time", () => {
   expect(stunt.splits).toEqual(normal.splits);
   expect(stunt.rock.points).toBeGreaterThan(3000);
 });
+
+it.each([-1, 1])(
+  "warns and derails on a bend only when balanced on side %i",
+  (side) => {
+    const r = new Race();
+    const flat = new Race();
+    const released = new Race();
+    for (let i = 0; i < 240; i++) {
+      r.rockOnRails(i < 60 ? -side : side);
+      released.rockOnRails(i < 60 ? -side : side);
+    }
+    expect(r.rock.cornerFactor).toBeCloseTo(0.75, 2);
+    const bend = samples.findIndex((_, i) => limit(i) < 37);
+    for (const train of [r, flat, released]) {
+      train.s = bend - 35;
+      train.p = rail(train.s);
+      train.v = 31;
+    }
+    expect(warning(r.s, r.v)).toBe("");
+    expect(warning(r.s, r.v, r.rock.cornerFactor)).not.toBe("");
+    for (let i = 0; i < 100 && !r.free; i++) {
+      r.step(0, side);
+      flat.step(0);
+      released.step(0);
+    }
+    expect(flat.free).toBe(false);
+    expect(released.free).toBe(false);
+    expect(r.free).toBe(true);
+    expect(r.failure).toBe("lean");
+    r.respawn();
+    expect(r.failure).toBeUndefined();
+    expect(r.rock.cornerFactor).toBe(1);
+  },
+);

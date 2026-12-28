@@ -23,9 +23,14 @@ it("can jump the shortcut and rejoin before gate three", () => {
 });
 it("returns to the run-up when the jump is missed", () => {
   const r = new Race();
-  while (!r.missed && r.ticks < 1000) r.step(1);
+  while (!r.failure && r.ticks < 1000) r.step(1);
   expect(r.cp).toBe(1);
   expect(r.s).toBe(205);
+  expect(r.failure).toBe("gap");
+  for (let i = 0; i < 100; i++) r.step(1);
+  expect(r.failure).toBe("gap");
+  for (let i = 0; i < 50; i++) r.step(1);
+  expect(r.failure).toBeUndefined();
 });
 it.each([310, 330, 340])(
   "clears the viaduct at full throttle from %i m",
@@ -36,5 +41,23 @@ it.each([310, 330, 340])(
     for (let i = 0; i < 100; i++) r.step(1);
     expect(r.free).toBe(false);
     expect(r.s).toBeGreaterThan(438);
+  },
+);
+
+it.each([
+  [310, 55, "early"],
+  [341, 18, "slow"],
+] as const)(
+  "distinguishes a short jump from a missed hop at %i m",
+  (start, speed, reason) => {
+    const r = new Race();
+    r.s = start;
+    r.p = rail(start);
+    r.v = speed;
+    r.cp = 1;
+    r.step(0, 0, true);
+    for (let i = 0; i < 100 && !r.failure; i++) r.step(0);
+    expect(r.failure).toBe(reason);
+    expect(r.s).toBe(205);
   },
 );

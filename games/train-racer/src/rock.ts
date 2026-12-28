@@ -1,5 +1,8 @@
+import { smooth } from "./course";
+
 // Angles are relative to the rails. Track banking never counts as a stunt.
 const degree = Math.PI / 180;
+const balanceAngle = 21 * degree;
 const frequency = Math.PI; // radians/sec, one full swing every two seconds
 export const edge = 16 * degree;
 export const maxLean = 34 * degree;
@@ -17,6 +20,16 @@ export class Rock {
     return Math.floor(this.ridingTime * 100 + 1e-8);
   }
 
+  // A single press peaks just below 10°. Deeper swings progressively
+  // reduce safe corner speed, down to 75% at the sustained balance angle.
+  get cornerFactor() {
+    const gentle = 10 * degree;
+    return (
+      1 -
+      0.25 * smooth((Math.abs(this.angle) - gentle) / (balanceAngle - gentle))
+    );
+  }
+
   reset() {
     this.angle = this.angularSpeed = this.height = this.verticalSpeed = 0;
     this.scoring = this.holding = false;
@@ -30,7 +43,9 @@ export class Rock {
     if (flying || input * before < edge) this.holding = false;
     else if (input * this.angularSpeed <= 0) this.holding = true;
 
-    const target = flying ? 0 : input * degree * (this.holding ? 21 : 5.5);
+    const target = flying
+      ? 0
+      : input * (this.holding ? balanceAngle : 5.5 * degree);
     const damping = flying ? 7 : this.holding ? 5 : input ? 0.45 : 2.6;
     const stiffness = flying ? 36 : frequency ** 2;
     this.angularSpeed +=

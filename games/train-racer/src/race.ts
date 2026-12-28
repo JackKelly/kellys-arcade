@@ -110,6 +110,7 @@ export function limit(s: number) {
   return Math.max(34, Math.sqrt(grip / turn)) * (1 + 0.21 * Math.abs(bank(s)));
 }
 export const gates = marks.map(rail);
+export type Failure = "speed" | "lean" | "gap" | "early" | "slow" | "bridge";
 
 // The second pair of rails shares progress and checkpoints with the main line.
 export function expressPose(s: number, amount = 1) {
@@ -156,7 +157,12 @@ export class Race {
   collision?: import("./obstacles").Kind;
   treeImpact = 0;
   blockedDirection = 0;
-  missed = 0;
+  failure?: Failure;
+  private failureUntil = 0;
+  private fail(reason: Failure) {
+    this.failure = reason;
+    this.failureUntil = this.ticks + Math.round(2.25 / config.dt);
+  }
   cool = 0;
   ticks = 0;
   cp = 0;
@@ -164,6 +170,7 @@ export class Race {
   history: Pose[] = [];
   respawn() {
     this.rock.reset();
+    this.failure = undefined;
     this.blockedDirection = 0;
     this.express = this.switching = false;
     this.s = this.cp ? marks[this.cp - 1] : 0;
@@ -183,7 +190,7 @@ export class Race {
       h = c.dt;
     this.ticks++;
     this.collision = undefined;
-    this.missed = Math.max(0, this.missed - h);
+    if (this.ticks >= this.failureUntil) this.failure = undefined;
     this.cool = Math.max(0, this.cool - h);
     hop = hop && !this.cool && !this.rock.height;
     // A rebound can exceed either gear's limit. Let it coast down without
@@ -209,7 +216,11 @@ export class Race {
               (adventure ? 24 : 8) * slope(this.p.z) * Math.cos(this.p.a)),
       ),
     );
-    if (!this.free && !this.settling && (hop || this.v > limit(this.s))) {
+    const onRails = !this.free && !this.settling;
+    const uprightLimit = onRails ? limit(this.s) : Infinity;
+    if (onRails && (hop || this.v > uprightLimit * this.rock.cornerFactor)) {
+      // Only blame the lean if this speed would have been safe upright.
+      if (!hop) this.fail(this.v > uprightLimit ? "speed" : "lean");
       this.switching =
         hop && this.canSwitch && steer === (this.express ? -1 : 1);
       this.rock.reset();
@@ -359,12 +370,21 @@ export class Race {
       Math.abs(this.p.x) < 285 &&
       -this.p.z > 282 &&
       -this.p.z < 438 &&
-      (Math.abs(this.p.x - rail(-this.p.z).x) > 4 ||
-        (-this.p.z >= gap && -this.p.z < gap + 16)) &&
       this.p.y <= 0
     ) {
-      this.respawn();
-      this.missed = 1.4;
+      const offSide = Math.abs(this.p.x - rail(-this.p.z).x) > 4;
+      if (offSide || (-this.p.z >= gap && -this.p.z < gap + 16)) {
+        // A hop still cooling down means we landed short of the far rail.
+        const reason = offSide
+          ? "bridge"
+          : !this.cool
+            ? "gap"
+            : this.v < 24
+              ? "slow"
+              : "early";
+        this.respawn();
+        this.fail(reason);
+      }
     }
     const gate = gates[this.cp];
     if (
@@ -385,12 +405,12 @@ const expressSamples = peckham
   ? Array.from({ length: 280 }, (_, i) => expressPose(i))
   : [];
 const limits = samples.map((_, i) => limit(i));
-export function warning(s: number, v: number) {
+export function warning(s: number, v: number, cornerFactor = 1) {
   if (v <= 0) return "";
   // Measure reaction time remaining before braking must begin.
   let margin = Infinity;
   for (let d = 0; d <= v * 3; d++) {
-    const safe = limits[wrap(Math.floor(s) + d)];
+    const safe = limits[wrap(Math.floor(s) + d)] * cornerFactor;
     if (v <= safe) continue;
     const braking = (v * v - safe * safe) / (2 * config.brake);
     margin = Math.min(margin, (d - braking) / v);

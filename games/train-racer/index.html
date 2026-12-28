@@ -464,6 +464,24 @@
         justify-content: safe center;
       }
     }
+    #notice.tip {
+      left: 50%;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: 51vw;
+      border-radius: 9px;
+      background: #082538f2;
+      border-bottom: 3px solid #ffc443;
+      padding: 5px 12px;
+      font-size: clamp(16px, 3.6vw, 30px);
+      pointer-events: none;
+    }
+    @media (orientation: portrait) {
+      #notice.tip {
+        max-width: 94vw;
+        font-size: clamp(16px, 4.8vw, 25px);
+      }
+    }
     #pad.on-rails button:is([data-key="KeyA"], [data-key="KeyD"]) {
       border-color: #ffcf69;
     }

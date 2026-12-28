@@ -30,7 +30,7 @@ import {
 import "@fontsource/barlow-condensed/latin-900.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import { edge, maxLean } from "./rock";
-import { Race, warning, config } from "./race";
+import { Race, warning, config, type Failure } from "./race";
 import {
   animateScenery,
   obstacles,
@@ -45,6 +45,14 @@ import {
   ghost,
 } from "./world";
 import { Wagons, centre } from "./wagons";
+const tips: Record<Failure, string> = {
+  gap: mobile ? "MISSED JUMP · TAP HOP" : "MISSED JUMP · PRESS SPACE",
+  early: "JUMP SHORT · HOP LATER",
+  slow: "JUMP SHORT · GO FASTER",
+  bridge: "OFF BRIDGE · JUMP STRAIGHT",
+  speed: "TOO FAST · BRAKE EARLIER",
+  lean: "TIPPED OVER · LEVEL OUT",
+};
 const target = new Object3D();
 let wide = 0;
 let wagons: Wagons | undefined,
@@ -87,6 +95,7 @@ function show() {
   menu.hidden = false;
   hud.hidden = true;
   notice.textContent = "";
+  notice.classList.remove("tip");
   el("info").textContent =
     "Pass all 4 stations in order · No stops needed · " +
     (personal ? "Best " + time(personal.ticks) + " · " : "") +
@@ -385,65 +394,42 @@ function draw() {
   el("speed").textContent =
     (v < -0.15 ? "R  " : "") + Math.round(Math.abs(v) * 3.6) + " KM/H";
   el("gate").textContent = race.cp >= 4 ? "FINISH" : "STN  " + race.cp + " / 4";
-  const level = free ? "" : warning(s, v);
+  const factor = race.rock.cornerFactor;
+  const level = free ? "" : warning(s, v, factor);
   el("speed").className = level;
   const danger = level === "danger" || level === "urgent";
   notice.style.color = danger ? "#ffcc33" : "white";
-  if (running && race.blockedDirection) {
-    notice.textContent =
-      race.blockedDirection > 0
-        ? mobile
-          ? "HOLD BRAKE TO REVERSE"
-          : "HOLD S / ↓ TO REVERSE"
-        : mobile
-          ? "HOLD GO TO MOVE FORWARD"
-          : "HOLD W / ↑ TO MOVE FORWARD";
-    return;
+  const failure = running && !race.blockedDirection && race.failure;
+  notice.classList.toggle("tip", !!failure);
+  notice.textContent = failure ? tips[failure] : drivingHint(danger, factor);
+}
+function drivingHint(danger: boolean, factor: number) {
+  const { free, v, s, ticks } = race;
+  if (!running) return mobile ? "HOLD GO TO START" : "HOLD W TO GO";
+  if (race.blockedDirection > 0)
+    return mobile ? "TREE · HOLD BRAKE TO REVERSE" : "TREE · HOLD S TO REVERSE";
+  if (race.blockedDirection < 0)
+    return mobile ? "TREE · HOLD GO TO MOVE" : "TREE · HOLD W TO MOVE";
+  if (free && ticks < until) return message;
+  if (free && v < -config.reverseSpeed)
+    return mobile
+      ? "REBOUND · HOLD GO TO SLOW"
+      : "REBOUND · HOLD W / ↑ TO SLOW";
+  if (race.switching) return "SWITCHING TRACKS";
+  if (free)
+    return mobile ? "OFF TRACK · STEER ◀ ▶" : "OFF TRACK  ·  STEER A / D";
+  if (adventure && s > gap - Math.max(100, v * 1.9) && s < gap) {
+    if (s > gap - Math.max(12, v * 0.54))
+      return mobile ? "TAP HOP NOW" : "SPACE · HOP NOW";
+    return "BROKEN BRIDGE · GET READY";
   }
-  if (running && free && ticks < until) {
-    notice.textContent = message;
-    return;
-  }
-  notice.textContent = !running
-    ? mobile
-      ? "HOLD GO TO START"
-      : "HOLD W TO GO"
-    : free && v < -config.reverseSpeed
-      ? mobile
-        ? "REBOUND · HOLD GO TO SLOW"
-        : "REBOUND · HOLD W / ↑ TO SLOW"
-      : race.switching
-        ? "SWITCHING TRACKS"
-        : race.canSwitch && !race.express
-          ? mobile
-            ? "▶ + HOP · EXPRESS"
-            : "D + SPACE · EXPRESS"
-          : race.express && !free && !danger
-            ? "EXPRESS · BOOST"
-            : race.missed
-              ? "MISSED THE GAP · TRY AGAIN"
-              : adventure &&
-                  !free &&
-                  s > gap - Math.max(100, v * 1.9) &&
-                  s < gap
-                ? s > gap - Math.max(12, v * 0.54)
-                  ? mobile
-                    ? "TAP HOP NOW"
-                    : "SPACE · HOP NOW"
-                  : "BROKEN BRIDGE · GET READY"
-                : adventure && !free && !danger && s > 1440 && s < 1540
-                  ? s > 1510
-                    ? "HOP NOW · STEER BETWEEN FLAGS"
-                    : "SHORTCUT · GET READY"
-                  : free
-                    ? mobile
-                      ? "OFF TRACK · STEER ◀ ▶"
-                      : "OFF TRACK  ·  STEER A / D"
-                    : danger
-                      ? "BRAKE  ▼  120 KM/H"
-                      : ticks < until
-                        ? message
-                        : "";
+  if (danger) return factor < 1 ? "LEVEL OUT · BRAKE" : "BRAKE  ▼  120 KM/H";
+  if (race.canSwitch && !race.express)
+    return mobile ? "▶ + HOP · EXPRESS" : "D + SPACE · EXPRESS";
+  if (race.express) return "EXPRESS · BOOST";
+  if (adventure && s > 1440 && s < 1540)
+    return s > 1510 ? "HOP NOW · STEER BETWEEN FLAGS" : "SHORTCUT · GET READY";
+  return ticks < until ? message : "";
 }
 function frame(now: number) {
   const dt = Math.min(0.2, (now - previous) / 1000);
